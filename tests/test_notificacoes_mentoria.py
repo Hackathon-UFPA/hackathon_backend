@@ -22,8 +22,17 @@ __all__ = ["s", "calendario", "organizacao", "_limpeza"]  # fixtures reaproveita
 
 
 @pytest.fixture(autouse=True)
-def _fila(s, calendario, fila_vazia):
-    """Depende de `s` e `calendario` para rodar antes da limpeza deles."""
+def _limpeza_mentoria(s, calendario, fila_vazia, sql):
+    """Depende de `s` e `calendario` para rodar antes da limpeza deles. Apaga o que os testes
+    criam pela API (marcos, entregas, submissões finais) das edições "Mentoria", mesmo quando o
+    teste falha: o `finally` roda sempre, e sem isso o teardown de `s` quebra e deixa edições e
+    usuários para trás. O chat, que é imutável, é limpo pela fixture `_limpeza` importada."""
+    try:
+        yield
+    finally:
+        edicoes = "(SELECT id FROM hackathon WHERE nome = 'Mentoria')"
+        for tabela in ("submissoes_finais", "entregas_mentoria", "marcos_mentoria"):
+            sql(f"DELETE FROM {tabela} WHERE hackathon_id IN {edicoes}")
 
 
 @pytest.fixture
