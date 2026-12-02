@@ -118,6 +118,12 @@ tags = [
         "description": "Homologação do resultado e divulgação das propostas aprovadas (RF31, RF32)",
     },
     {
+        "name": "Nota final",
+        "description": (
+            "Pesos por comitê, composição da nota final e ranking por trilha (RF50, RF51)"
+        ),
+    },
+    {
         "name": "E-mails",
         "description": "Fila de e-mails transacionais e reenvio dos que falharam (RNF28)",
     },

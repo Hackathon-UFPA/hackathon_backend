@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import SmallInteger, Text
+from sqlalchemy import Numeric, SmallInteger, Text
 from sqlmodel import Field, SQLModel
 
 from app.const.enums import StatusHackathon, pg_enum
@@ -43,5 +44,10 @@ class Hackathon(SQLModel, table=True):
     avaliadores_por_proposta: int | None = Field(default=None, sa_type=SmallInteger)
     # Avaliadores do Comitê Técnico por projeto final (RF47, Q07): 2 a 3; NULL até configurar
     avaliadores_por_projeto_final: int | None = Field(default=None, sa_type=SmallInteger)
+    # Pesos por comitê na nota final (BE-S6-11, Q23): somam 100; NULL até o Organizador configurar
+    peso_comite_cientifico: Decimal | None = Field(default=None, sa_type=Numeric(5, 2))
+    peso_comite_tecnico: Decimal | None = Field(default=None, sa_type=Numeric(5, 2))
+    # RN26: a equipe só vê a composição da própria nota depois que o Organizador libera
+    nota_final_visivel_equipes: bool = Field(default=False, nullable=False)
     treinamento_concluido_em: datetime | None = Field(default=None)
     treinamento_concluido_por: UUID | None = Field(default=None, foreign_key="usuarios.id")

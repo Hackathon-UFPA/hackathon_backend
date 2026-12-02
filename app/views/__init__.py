@@ -24,6 +24,8 @@ from app.views.membro_equipe import router as membros_equipe
 from app.views.mentores import router as mentores
 from app.views.mentores import router_publico as mentores_publico
 from app.views.mentoria import router as mentoria
+from app.views.nota_final import router_admin as nota_final_admin
+from app.views.nota_final import router_equipe as nota_final_equipe
 from app.views.notificacoes import router as notificacoes
 from app.views.organizacoes import router as organizacoes
 from app.views.painel_mentor import router as painel_mentor
@@ -84,4 +86,6 @@ router.include_router(avaliacao_tecnica_avaliador)
 router.include_router(resultado_admin)
 router.include_router(resultado_publico)
 router.include_router(resultado_equipe)
+router.include_router(nota_final_admin)
+router.include_router(nota_final_equipe)
 router.include_router(notificacoes)
