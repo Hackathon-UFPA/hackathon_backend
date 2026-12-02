@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import PapelUsuario, StatusHackathon
+from app.controllers.avaliacao_tecnica import existe_avaliacao_tecnica
 from app.controllers.equipe import get_hackathon_by_id
 from app.controllers.hackathon import (
     excluir_hackathon,
@@ -16,7 +17,7 @@ from app.controllers.hackathon import (
 from app.exceptions.convite import hackathon_nao_encontrado
 from app.exceptions.db import erro_de_integridade_sql
 from app.exceptions.hackathon import hackathon_com_dados_ligados, periodo_invalido
-from app.exceptions.projeto_final import hackathon_encerrado
+from app.exceptions.projeto_final import hackathon_encerrado, quantidade_tecnica_travada
 from app.models import Hackathon, Usuario
 from app.schemas.hackathon import HackathonCreate, HackathonResponse, HackathonUpdate
 from app.security.organizacao import mesma_organizacao
@@ -112,17 +113,30 @@ async def criar(db: AsyncSession, dados: HackathonCreate, criador: Usuario) -> H
     return await _com_organizacao(db, hackathon)
 
 
+async def validar_alteracao_da_quantidade_tecnica(
+    db: AsyncSession,
+    hackathon: Hackathon,
+    quantidade: int | None,
+    status_destino: StatusHackathon | None = None,
+) -> None:
+    """Chamar com a linha da edição travada, antes de aplicar alterações."""
+    if quantidade == hackathon.avaliadores_por_projeto_final:
+        return
+    if hackathon.status in STATUS_ENCERRADOS or status_destino in STATUS_ENCERRADOS:
+        hackathon_encerrado()
+    if await existe_avaliacao_tecnica(db, hackathon.id):
+        quantidade_tecnica_travada()
+
+
 async def editar(db: AsyncSession, hackathon_id: UUID, dados: HackathonUpdate) -> HackathonResponse:
     try:
         hackathon = await get_hackathon_para_atualizar(db, hackathon_id)
         if hackathon is None:
             hackathon_nao_encontrado()
-        if (
-            "avaliadores_por_projeto_final" in dados.model_fields_set
-            and dados.avaliadores_por_projeto_final != hackathon.avaliadores_por_projeto_final
-            and (hackathon.status in STATUS_ENCERRADOS or dados.status in STATUS_ENCERRADOS)
-        ):
-            hackathon_encerrado()
+        if "avaliadores_por_projeto_final" in dados.model_fields_set:
+            await validar_alteracao_da_quantidade_tecnica(
+                db, hackathon, dados.avaliadores_por_projeto_final, dados.status
+            )
         await atualizar_instancia(hackathon, dados)
         _normalizar_datas(hackathon)
         _validar(hackathon)

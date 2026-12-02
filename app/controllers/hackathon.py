@@ -21,7 +21,12 @@ async def get_hackathon_com_inscricoes(db: AsyncSession) -> Hackathon | None:
 
 async def get_hackathon_para_atualizar(db: AsyncSession, hackathon_id: UUID) -> Hackathon | None:
     """Trava a linha até o fim da transação: serializa distribuições simultâneas."""
-    consulta = select(Hackathon).where(Hackathon.id == hackathon_id).with_for_update()
+    consulta = (
+        select(Hackathon)
+        .where(Hackathon.id == hackathon_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     return (await db.exec(consulta)).first()
 
 

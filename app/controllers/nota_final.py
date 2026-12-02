@@ -1,13 +1,30 @@
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
+from sqlalchemy import and_
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models import Avaliacao, ResultadoProposta, Submissao
+from app.const.enums import ClassificacaoProjetoFinal, StatusAvaliacao
+from app.controllers.avaliacao_tecnica import existe_avaliacao_tecnica
+from app.controllers.designacao_projeto_final import (
+    condicoes_elegibilidade_da_designacao,
+    consulta_designacoes_vigentes,
+)
+from app.controllers.mentoria import submissao_final_habilitada_para_avaliacao
+from app.models import (
+    Avaliacao,
+    AvaliacaoTecnica,
+    DesignacaoProjetoFinal,
+    Hackathon,
+    ResultadoProposta,
+    Submissao,
+    SubmissaoFinal,
+)
 
 
 @dataclass(frozen=True)
@@ -72,23 +89,95 @@ async def listar_projetos_aprovados(
     ]
 
 
-async def listar_notas_tecnicas(db: AsyncSession, hackathon_id: UUID) -> dict[UUID, NotasTecnicas]:
-    """Fonte dos resultados do Comitê Técnico da edição, por `submissao_id`.
+TITULOS_TRILHAS = {
+    ClassificacaoProjetoFinal.IDEIAS_INOVADORAS: "Ideias Inovadoras",
+    ClassificacaoProjetoFinal.PRODUTOS_STARTUPS: "Produtos e Startups",
+}
 
-    A BE-S6-10 deve validar a distribuição das designações vigentes e elegíveis, incluir apenas
-    uma nota definitiva e válida de cada designado e fornecer a classificação consolidada quando
-    todas as vagas estiverem preenchidas e avaliadas. A consulta hoje retorna vazia."""
-    return {}
+
+def consolidar_classificacao(
+    classificacoes: list[ClassificacaoProjetoFinal],
+) -> ClassificacaoTecnica | None:
+    """Regra provisória (Q07, a confirmar com o Squad 1): vence a classificação escolhida pela
+    maioria absoluta dos avaliadores; empate ou divergência sem maioria fica pendente (None)."""
+    if not classificacoes:
+        return None
+    escolhida, votos = Counter(classificacoes).most_common(1)[0]
+    if votos * 2 <= len(classificacoes):
+        return None
+    if escolhida == ClassificacaoProjetoFinal.NAO_APROVADO:
+        return "NAO_APROVADO"
+    return TrilhaTecnica(codigo=escolhida.value, titulo=TITULOS_TRILHAS[escolhida])
+
+
+async def listar_notas_tecnicas(db: AsyncSession, hackathon_id: UUID) -> dict[UUID, NotasTecnicas]:
+    """Resultados do Comitê Técnico da edição, por `submissao_id` (BE-S6-10).
+
+    Cada designação vigente ocupa uma vaga, mesmo se inelegível. Só entra a nota ENVIADA
+    daquela designação enquanto elegível. A classificação exige todas as avaliações
+    esperadas, incluindo as vagas ainda sem designação."""
+    designacao = DesignacaoProjetoFinal
+    submissao_valida = (
+        select(SubmissaoFinal.entrega_id)
+        .where(
+            SubmissaoFinal.submissao_id == designacao.submissao_id,
+            submissao_final_habilitada_para_avaliacao(),
+        )
+        .correlate(designacao)
+        .exists()
+    )
+    consulta = consulta_designacoes_vigentes(
+        select(
+            designacao.submissao_id,
+            Hackathon.avaliadores_por_projeto_final,
+            AvaliacaoTecnica.nota_final,
+            AvaliacaoTecnica.classificacao,
+        ),
+        hackathon_id,
+    ).outerjoin(
+        AvaliacaoTecnica,
+        and_(
+            col(AvaliacaoTecnica.designacao_id) == col(designacao.id),
+            AvaliacaoTecnica.status == StatusAvaliacao.ENVIADA,
+            submissao_valida,
+            *condicoes_elegibilidade_da_designacao(),
+        ),
+    )
+    designados: Counter[UUID] = Counter()
+    vagas: dict[UUID, int] = {}
+    enviadas: dict[UUID, list[tuple[Decimal, ClassificacaoProjetoFinal]]] = defaultdict(list)
+    for submissao_id, quantidade, nota, classificacao in (await db.exec(consulta)).all():
+        if quantidade is None:
+            continue
+        designados[submissao_id] += 1
+        vagas[submissao_id] = quantidade
+        if nota is not None and classificacao is not None:
+            enviadas[submissao_id].append((nota, classificacao))
+
+    resultado: dict[UUID, NotasTecnicas] = {}
+    for submissao_id, quantidade_designada in designados.items():
+        avaliacoes = enviadas.get(submissao_id, [])
+        total = max(quantidade_designada, vagas[submissao_id])
+        completa = total > 0 and len(avaliacoes) == total
+        resultado[submissao_id] = NotasTecnicas(
+            designados=total,
+            notas=[nota for nota, _ in avaliacoes],
+            classificacao=(
+                consolidar_classificacao([c for _, c in avaliacoes]) if completa else None
+            ),
+        )
+    return resultado
 
 
 async def existe_avaliacao_iniciada(db: AsyncSession, hackathon_id: UUID) -> bool:
-    """Alguma avaliação do hackathon já foi criada, inclusive como rascunho. Depois disso os
-    pesos não mudam mais (definidos antes da abertura da avaliação). A BE-S6-10 deve somar a
-    consulta das avaliações técnicas aqui."""
-    consulta = (
+    """Alguma avaliação do hackathon já foi criada, científica ou técnica, inclusive como
+    rascunho. Depois disso os pesos não mudam mais (definidos antes da abertura da avaliação)."""
+    cientifica = (
         select(Avaliacao.id)
         .join(Submissao, col(Submissao.id) == col(Avaliacao.submissao_id))
         .where(Submissao.hackathon_id == hackathon_id)
         .limit(1)
     )
-    return (await db.exec(consulta)).first() is not None
+    if (await db.exec(cientifica)).first() is not None:
+        return True
+    return await existe_avaliacao_tecnica(db, hackathon_id)

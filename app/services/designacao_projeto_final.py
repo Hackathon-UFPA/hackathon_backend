@@ -13,12 +13,17 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.enums import StatusAvaliacao
+from app.controllers.avaliacao_tecnica import (
+    get_minha_avaliacao_tecnica,
+    projetos_com_avaliacao_tecnica,
+)
 from app.controllers.designacao_projeto_final import (
     adicionar,
     contar_tecnicos_entre,
-    existe_vigente,
     get_avaliador_tecnico,
     get_conflito,
+    get_designacao_vigente,
     get_equipe_do_hackathon,
     get_projeto_designado,
     get_projeto_final,
@@ -32,6 +37,7 @@ from app.controllers.designacao_projeto_final import (
     listar_vigentes_do_hackathon,
     listar_vigentes_do_projeto,
     marcar_removida,
+    travar_avaliadores,
 )
 from app.controllers.hackathon import get_hackathon_para_atualizar
 from app.controllers.mentoria import projetos_com_submissao_final
@@ -45,6 +51,7 @@ from app.exceptions.projeto_final import (
     avaliadores_tecnicos_nao_elegiveis,
     conflito_com_designacao_vigente,
     conflito_ja_registrado,
+    designacao_tecnica_nao_encontrada,
     equipe_nao_encontrada_no_hackathon,
     hackathon_encerrado,
     projeto_com_avaliacao_iniciada,
@@ -52,6 +59,7 @@ from app.exceptions.projeto_final import (
     quantidade_de_avaliadores_tecnicos_invalida,
     quantidade_tecnica_nao_configurada,
     resultado_cientifico_nao_homologado,
+    substituicao_tecnica_invalida,
 )
 from app.models import (
     ConflitoProjetoFinal,
@@ -68,8 +76,9 @@ from app.schemas.designacao_projeto_final import (
     DistribuicaoProjetosFinaisResponse,
     ProjetoFinalDesignadoAdminResponse,
     ProjetoFinalParaAvaliacaoResponse,
+    SubstituicaoAvaliadorTecnicoCreate,
 )
-from app.services.hackathon import STATUS_ENCERRADOS
+from app.services.hackathon import STATUS_ENCERRADOS, validar_alteracao_da_quantidade_tecnica
 from app.services.mentoria import artefatos_submissao_final
 
 
@@ -99,16 +108,18 @@ async def _projetos(db: AsyncSession, hackathon_id: UUID) -> list[ResultadoPropo
 async def _projetos_com_avaliacao_iniciada(
     db: AsyncSession, submissao_ids: list[UUID]
 ) -> set[UUID]:
-    # BE-S6-10: consultar avaliações iniciadas sob a mesma trava usada para iniciar uma avaliação.
-    return set()
+    """BE-S6-10: projetos com avaliação técnica registrada (inclusive rascunho). Chamada sob a
+    trava do hackathon, a mesma que a avaliação usa ao ser criada."""
+    return await projetos_com_avaliacao_tecnica(db, submissao_ids)
 
 
 async def configurar(
-    db: AsyncSession, hackathon_id: UUID, quantidade: int
+    db: AsyncSession, hackathon_id: UUID, quantidade: int | None
 ) -> ConfiguracaoAvaliacaoTecnicaResponse:
     """Só define o N das próximas distribuições; designações existentes ficam como estão."""
     try:
         hackathon = await _hackathon_travado(db, hackathon_id)
+        await validar_alteracao_da_quantidade_tecnica(db, hackathon, quantidade)
         hackathon.avaliadores_por_projeto_final = quantidade
         db.add(hackathon)
         await db.commit()
@@ -251,6 +262,68 @@ async def redistribuir(
     return (await _agrupar(db, hackathon.id, [projeto]))[0]
 
 
+async def substituir_avaliador(
+    db: AsyncSession,
+    organizador: Usuario,
+    submissao_id: UUID,
+    designacao_id: UUID,
+    dados: SubstituicaoAvaliadorTecnicoCreate,
+) -> ProjetoFinalDesignadoAdminResponse:
+    try:
+        projeto = await get_projeto_final(db, submissao_id)
+        if projeto is None:
+            projeto_final_nao_encontrado()
+        hackathon = await _hackathon_travado(db, projeto.hackathon_id)
+        vigentes = await listar_vigentes_do_projeto(db, submissao_id)
+        atual = next((d for d in vigentes if d.id == designacao_id), None)
+        if atual is None:
+            designacao_tecnica_nao_encontrada()
+
+        await travar_avaliadores(db, [atual.avaliador_id, dados.substituto_id])
+        impedidos = (await impedidos_por_equipe(db, [projeto.equipe_id]))[projeto.equipe_id]
+        if atual.avaliador_id not in impedidos and await contar_tecnicos_entre(
+            db, [atual.avaliador_id], hackathon.organizacao_id
+        ):
+            substituicao_tecnica_invalida("O avaliador da designação ainda está elegível.")
+        avaliacao = await get_minha_avaliacao_tecnica(db, atual.id)
+        if avaliacao is not None and avaliacao.status == StatusAvaliacao.ENVIADA:
+            substituicao_tecnica_invalida(
+                "A designação tem avaliação definitiva. Solicite regularização administrativa."
+            )
+
+        if any(d.avaliador_id == dados.substituto_id for d in vigentes):
+            substituicao_tecnica_invalida("O substituto já está designado ao projeto.")
+        if not await contar_tecnicos_entre(db, [dados.substituto_id], hackathon.organizacao_id):
+            avaliadores_tecnicos_nao_elegiveis()
+        if dados.substituto_id in impedidos:
+            avaliador_em_conflito([dados.substituto_id])
+
+        marcar_removida(db, atual, organizador.id)
+        atual.motivo_substituicao = dados.motivo
+        adicionar(
+            db,
+            DesignacaoProjetoFinal(
+                submissao_id=projeto.submissao_id,
+                equipe_id=projeto.equipe_id,
+                hackathon_id=hackathon.id,
+                avaliador_id=dados.substituto_id,
+                atribuido_por=organizador.id,
+                substitui_designacao_id=atual.id,
+            ),
+        )
+        hackathon.nota_final_visivel_equipes = False
+        await db.flush()
+        resposta = (await _agrupar(db, hackathon.id, [projeto]))[0]
+        await db.commit()
+        return resposta
+    except IntegrityError as error:
+        await db.rollback()
+        erro_de_integridade_sql(error)
+    except Exception:
+        await db.rollback()
+        raise
+
+
 async def _agrupar(
     db: AsyncSession, hackathon_id: UUID, projetos: list[ResultadoProposta]
 ) -> list[ProjetoFinalDesignadoAdminResponse]:
@@ -263,6 +336,7 @@ async def _agrupar(
         por_projeto.setdefault(designacao.submissao_id, []).append(
             AvaliadorTecnicoDesignadoResponse(
                 id=usuario.id,
+                designacao_id=designacao.id,
                 nome=usuario.nome,
                 email=usuario.email,
                 atribuido_em=designacao.atribuido_em,
@@ -307,7 +381,8 @@ async def registrar_conflito(
             avaliador_tecnico_nao_encontrado()
         if await get_conflito(db, equipe_id, avaliador_id) is not None:
             conflito_ja_registrado()
-        if await existe_vigente(db, equipe_id, avaliador_id):
+        vigente = await get_designacao_vigente(db, equipe_id, avaliador_id)
+        if vigente and not await _projetos_com_avaliacao_iniciada(db, [vigente.submissao_id]):
             conflito_com_designacao_vigente()
         conflito = ConflitoProjetoFinal(
             hackathon_id=hackathon.id,
@@ -359,7 +434,8 @@ async def consultar_meu_projeto(
     projeto = await get_projeto_designado(db, submissao_id, avaliador.id)
     if projeto is None:
         projeto_final_nao_encontrado()
-    return _resposta_projeto_designado(*projeto)
+    submissao, submissao_final, _ = projeto
+    return _resposta_projeto_designado(submissao, submissao_final)
 
 
 async def baixar_relatorio_do_meu_projeto(

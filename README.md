@@ -26,7 +26,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Propostas](docs/propostas.md): envio definitivo, protocolo, reenvio e histórico de versões (BE-S5-09)
 - [Temas e rubrica](docs/temas-e-rubrica.md): catálogo público, Comitê Científico e uma rubrica por fase (BE-S5-08)
 - [Avaliação](docs/avaliacao.md): distribuição e registro da avaliação científica pela rubrica
-- [Avaliação técnica](docs/avaliacao-tecnica.md): designação dos projetos finais ao Comitê Técnico e conflitos de interesse
+- [Avaliação técnica](docs/avaliacao-tecnica.md): designação dos projetos finais ao Comitê Técnico, conflitos de interesse (BE-S6-09) e avaliação pela rubrica técnica (BE-S6-10)
 - [Resultado](docs/resultado.md): homologação do resultado e propostas aprovadas públicas
 - [Nota final](docs/nota-final.md): pesos por comitê, composição da nota e ranking por trilha (BE-S6-11)
 - [Notificações e somente leitura](docs/notificacoes-e-somente-leitura.md): aviso do resultado às equipes e bloqueio de escrita das não aprovadas
@@ -60,6 +60,7 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Catálogo público, Comitê Científico e rubrica por fase | RF15 a RF17, RN09, RN10, BE-S5-08 | Concluído (ver [Temas e rubrica](docs/temas-e-rubrica.md)) |
 | Distribuição de propostas aos avaliadores | RF29             | Concluído |
 | Avaliação científica pela rubrica       | RF30, BE-S4-10     | Concluído |
+| Avaliação técnica dos projetos finais   | RF16, RF48, RF49, RN10 a RN13, RN20, BE-S6-10 | Concluído (ver [Avaliação técnica](docs/avaliacao-tecnica.md#avaliação-técnica-pela-rubrica--be-s6-10)) |
 | Homologação do resultado e aprovadas    | RF31, RF32, BE-S4-11 | Concluído |
 | Notificação do resultado e somente leitura | RF33, RF34, BE-S4-12 | Concluído (canal plataforma) |
 | E-mails transacionais (fila, worker e templates) | RNF28, RF60, BE-S5-05 | Concluído (ver [E-mails](docs/emails.md)) |

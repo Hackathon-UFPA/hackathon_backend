@@ -26,8 +26,26 @@ def avaliador_tecnico_nao_encontrado():
 def quantidade_tecnica_nao_configurada():
     raise HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Configure a quantidade de avaliadores por projeto final antes de distribuir.",
+        detail="Configure a quantidade de avaliadores por projeto final para continuar.",
     )
+
+
+def quantidade_tecnica_travada():
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="A quantidade de avaliadores está travada: a edição já tem avaliação técnica.",
+    )
+
+
+def designacao_tecnica_nao_encontrada():
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail="Designação vigente não encontrada neste projeto final.",
+    )
+
+
+def substituicao_tecnica_invalida(motivo: str):
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=motivo)
 
 
 def resultado_cientifico_nao_homologado():
@@ -108,4 +126,42 @@ def conflito_com_designacao_vigente():
             "O avaliador está designado ao projeto desta equipe. "
             "Redistribua o projeto antes de registrar o conflito."
         ),
+    )
+
+
+def projeto_sem_submissao_final():
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="O projeto ainda não tem submissão final válida para avaliar.",
+    )
+
+
+def rubrica_tecnica_indisponivel():
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="A avaliação técnica exige a rubrica PROJETO_FINAL publicada desta edição.",
+    )
+
+
+def avaliacao_tecnica_nao_encontrada():
+    raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND, detail="Avaliação técnica não encontrada."
+    )
+
+
+def avaliacao_tecnica_enviada():
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="A avaliação técnica já foi enviada e é imutável.",
+    )
+
+
+def avaliacao_tecnica_invalida(motivo: str):
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=motivo)
+
+
+def avaliacao_tecnica_encerrada():
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="O hackathon foi finalizado ou cancelado: a avaliação técnica está encerrada.",
     )

@@ -1,0 +1,40 @@
+Contas fictícias de demonstração, inclusive perfis privilegiados. Uso exclusivo em ambiente local.
+Senha de todas as contas de demonstração: Exemplo2026
+
+Organizador        Marina Tavares (Faculdade Ribeirinha de Tecnologia)     marina.organizador@faculdade.exemplo.com.br
+Comitê Científico  Prof. Ricardo Amaral (Faculdade Ribeirinha de Tecnologia) comite@faculdade.exemplo.com.br
+Comitê Científico  Profa. Helena Cordeiro (Faculdade Ribeirinha de Tecnologia) comite2@faculdade.exemplo.com.br
+Organizador        Diego Monteiro (Açaí Labs)                              diego.organizador@acai.exemplo.com.br
+Comitê Científico  Fernanda Lobato (Açaí Labs)                             comite@acai.exemplo.com.br
+Organizador        Beatriz Sarmento (Instituto Floresta Viva)              beatriz.organizador@instituto.exemplo.com.br
+Comitê Científico  Dr. Henrique Valente (Instituto Floresta Viva)          comite@instituto.exemplo.com.br
+Organizador        Otávio Rezende (Cooperativa Digital do Norte)           otavio.organizador@cooperativa.exemplo.com.br
+Comitê Científico  Larissa Quaresma (Cooperativa Digital do Norte)         comite@cooperativa.exemplo.com.br
+Mentor             Juliana Paes Leme (Faculdade Ribeirinha de Tecnologia)  juliana.mentor@exemplo.com.br
+Mentor             Caio Brandão (Açaí Labs)                                caio.mentor@exemplo.com.br
+Participante       Ana Clara Souza                                         ana.clara.souza@exemplo.com.br
+Participante       Bruno Farias                                            bruno.farias@exemplo.com.br
+Participante       Camila Rocha                                            camila.rocha@exemplo.com.br
+Participante       Davi Nogueira                                           davi.nogueira@exemplo.com.br
+Participante       Eduarda Lima                                            eduarda.lima@exemplo.com.br
+Participante       Felipe Cardoso                                          felipe.cardoso@exemplo.com.br
+Participante       Gabriela Pinheiro                                       gabriela.pinheiro@exemplo.com.br
+Participante       Heitor Barros                                           heitor.barros@exemplo.com.br
+Participante       Isabela Moura                                           isabela.moura@exemplo.com.br
+Participante       João Pedro Alves                                        joao.pedro.alves@exemplo.com.br
+Participante       Kauã Ribeiro                                            kaua.ribeiro@exemplo.com.br
+Participante       Laura Mendes                                            laura.mendes@exemplo.com.br
+Participante       Matheus Costa                                           matheus.costa@exemplo.com.br
+Participante       Natália Freitas                                         natalia.freitas@exemplo.com.br
+Participante       Otávio Brito                                            otavio.brito@exemplo.com.br
+Participante       Paula Cristina Dias                                     paula.cristina.dias@exemplo.com.br
+Participante       Rafael Guedes                                           rafael.guedes@exemplo.com.br
+Participante       Sofia Carvalho                                          sofia.carvalho@exemplo.com.br
+Participante       Thiago Lopes                                            thiago.lopes@exemplo.com.br
+Participante       Vitória Batista                                         vitoria.batista@exemplo.com.br
+Participante       Yuri Teixeira                                           yuri.teixeira@exemplo.com.br
+Participante       Lívia Araújo                                            livia.araujo@exemplo.com.br
+Participante       Gustavo Pimentel                                        gustavo.pimentel@exemplo.com.br
+Participante       Manuela Castro                                          manuela.castro@exemplo.com.br
+Participante       Pedro Henrique Sá                                       pedro.henrique.sa@exemplo.com.br
+Participante       Larissa Neves                                           larissa.neves@exemplo.com.br

@@ -30,15 +30,13 @@ def client():
         yield c
 
 
-def executar_sql(comando: str, **params):
-    """Roda um comando no banco e confirma a transação. Os testes de API gravam de verdade
-    (a API confirma as próprias transações), então quem usa isto precisa limpar depois."""
-
+def _executar_transacao(comandos: tuple[str, ...], params: dict):
     async def main():
         engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
         try:
             async with engine.begin() as conn:
-                resultado = await conn.execute(text(comando), params)
+                for comando in comandos:
+                    resultado = await conn.execute(text(comando), params)
                 return resultado.mappings().all() if resultado.returns_rows else None
         finally:
             await engine.dispose()
@@ -46,9 +44,36 @@ def executar_sql(comando: str, **params):
     return asyncio.run(main())
 
 
+def executar_sql(comando: str, **params):
+    """Roda um comando no banco e confirma a transação. Os testes de API gravam de verdade
+    (a API confirma as próprias transações), então quem usa isto precisa limpar depois."""
+    return _executar_transacao((comando,), params)
+
+
 @pytest.fixture
 def sql():
     return executar_sql
+
+
+@pytest.fixture
+def limpar_avaliacoes_tecnicas():
+    banco = executar_sql("SELECT current_database() AS nome")[0]["nome"]
+    if not banco.endswith("_test"):
+        pytest.fail("A limpeza de avaliações técnicas exige um banco exclusivo de testes.")
+
+    def limpar(hackathon_id):
+        # O DDL e a limpeza ficam na mesma transação, sob a trava da tabela.
+        # As notas saem em cascata e o gatilho volta antes que a trava seja liberada.
+        _executar_transacao(
+            (
+                "ALTER TABLE avaliacoes_tecnicas DISABLE TRIGGER tg_avaliacoes_tecnicas_imutavel",
+                "DELETE FROM avaliacoes_tecnicas WHERE hackathon_id = :h",
+                "ALTER TABLE avaliacoes_tecnicas ENABLE TRIGGER tg_avaliacoes_tecnicas_imutavel",
+            ),
+            {"h": hackathon_id},
+        )
+
+    return limpar
 
 
 @pytest.fixture(

@@ -22,6 +22,7 @@ from .artefato import Artefato
 from .atribuicao_mentor import AtribuicaoMentor
 from .autodeclaracao_vinculo import AutodeclaracaoVinculo
 from .avaliacao import Avaliacao
+from .avaliacao_tecnica import AvaliacaoTecnica, NotaCriterioAvaliacaoTecnica
 from .chat_mentoria import LeituraChatMentoria, MensagemChatMentoria
 from .comprovante_vinculo import ComprovanteVinculo
 from .convite import Convite
@@ -62,6 +63,7 @@ __all__ = [
     "AutodeclaracaoVinculo",
     "AtribuicaoMentor",
     "Avaliacao",
+    "AvaliacaoTecnica",
     "ComprovanteVinculo",
     "Convite",
     "ConviteMentor",
@@ -84,6 +86,7 @@ __all__ = [
     "MembroEquipe",
     "MensagemChatMentoria",
     "NotaCriterioAvaliacao",
+    "NotaCriterioAvaliacaoTecnica",
     "Notificacao",
     "NotificacaoResultado",
     "Organizacao",

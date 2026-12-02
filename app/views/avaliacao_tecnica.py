@@ -6,6 +6,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.const.enums import PapelUsuario
 from app.db.db import get_session
 from app.models import Usuario
+from app.schemas.avaliacao_tecnica import AvaliacaoTecnicaRascunho, AvaliacaoTecnicaResponse
 from app.schemas.designacao_projeto_final import (
     ConfiguracaoAvaliacaoTecnicaResponse,
     ConfiguracaoAvaliacaoTecnicaUpdate,
@@ -15,9 +16,12 @@ from app.schemas.designacao_projeto_final import (
     ProjetoFinalDesignadoAdminResponse,
     ProjetoFinalParaAvaliacaoResponse,
     RedistribuicaoProjetoFinalCreate,
+    SubstituicaoAvaliadorTecnicoCreate,
 )
 from app.security.dependencias import exigir_papeis
 from app.security.organizacao import gestor_da_proposta, gestor_do_hackathon
+from app.services.avaliacao_tecnica import consultar as consultar_avaliacao_tecnica
+from app.services.avaliacao_tecnica import salvar as salvar_avaliacao_tecnica
 from app.services.designacao_projeto_final import (
     baixar_relatorio_do_meu_projeto,
     configurar,
@@ -28,6 +32,7 @@ from app.services.designacao_projeto_final import (
     listar_meus_projetos,
     redistribuir,
     registrar_conflito,
+    substituir_avaliador,
 )
 from app.utils.openapi import respostas_de_erro
 from app.views.mentoria import RelatorioPDF, resposta_relatorio_pdf
@@ -50,14 +55,15 @@ AVALIADOR_TECNICO = exigir_papeis(PapelUsuario.COMITE_TECNICO)
     description=(
         "Organizador (e DEV). Define de 2 a 3 avaliadores do Comitê Técnico por projeto final "
         "(Q07). Sem valor padrão: enquanto não for configurado, distribuir responde 409. "
-        "Alterar vale só para as próximas distribuições e não mexe nas designações já feitas."
+        "Aceita null para limpar a configuração. Depois que existe uma avaliação técnica, "
+        "inclusive rascunho, só permite repetir o valor persistido."
     ),
     responses=respostas_de_erro(
         {
             401: ERRO_401,
             403: ERRO_403,
             404: "Hackathon não encontrado",
-            409: ERRO_ENCERRADO,
+            409: f"{ERRO_ENCERRADO}, ou quantidade travada após avaliação iniciada",
             422: "Valor fora de 2 a 3",
         }
     ),
@@ -136,6 +142,35 @@ async def redistribuir_projeto_final(
     return await redistribuir(db, organizador, submissao_id, dados.avaliador_ids)
 
 
+@router_admin.post(
+    "/admin/projetos-finais/{submissao_id}/designacoes/{designacao_id}/substituir",
+    response_model=ProjetoFinalDesignadoAdminResponse,
+    summary="Substituir avaliador técnico inelegível",
+    description=(
+        "Organizador da edição ou DEV. Troca uma designação vigente que perdeu a "
+        "elegibilidade. Preserva a designação e seu rascunho no histórico. "
+        "Avaliação definitiva exige regularização administrativa."
+    ),
+    responses=respostas_de_erro(
+        {
+            401: ERRO_401,
+            403: ERRO_403,
+            404: "Projeto final ou designação vigente não encontrada",
+            409: "Substituição recusada pelas regras de elegibilidade ou encerramento",
+            422: "Dados inválidos",
+        }
+    ),
+)
+async def substituir_avaliador_tecnico(
+    submissao_id: UUID,
+    designacao_id: UUID,
+    dados: SubstituicaoAvaliadorTecnicoCreate,
+    db: AsyncSession = Depends(get_session),
+    organizador: Usuario = Depends(ORGANIZADOR_DO_PROJETO),
+):
+    return await substituir_avaliador(db, organizador, submissao_id, designacao_id, dados)
+
+
 @router_admin.get(
     "/admin/hackathons/{hackathon_id}/avaliacao-tecnica/designacoes",
     response_model=list[ProjetoFinalDesignadoAdminResponse],
@@ -169,7 +204,8 @@ async def listar_designacoes_projetos_finais(
     description=(
         "RN13. Organizador (e DEV). Impede o avaliador do Comitê Técnico de ser designado ao "
         "projeto da equipe. Integrantes e mentores da equipe já são bloqueados sem registro. "
-        "Se o avaliador já estiver designado ao projeto, responde 409: redistribua antes."
+        "Antes de iniciar as avaliações do projeto, redistribua se o avaliador estiver designado. "
+        "Depois do início, é possível registrar um conflito superveniente na designação vigente."
     ),
     responses=respostas_de_erro(
         {
@@ -266,3 +302,86 @@ async def baixar_relatorio_do_projeto(
 ):
     pdf = await baixar_relatorio_do_meu_projeto(db, avaliador, submissao_id)
     return resposta_relatorio_pdf(pdf)
+
+
+ERRO_404_AVALIACAO = "Projeto não designado a você, ou avaliação ainda não salva"
+ERRO_409_AVALIACAO = (
+    "Avaliação já enviada, projeto sem submissão final válida, rubrica PROJETO_FINAL não "
+    "publicada ou hackathon finalizado ou cancelado"
+)
+
+
+@router_avaliador.get(
+    "/{submissao_id}/avaliacao",
+    response_model=AvaliacaoTecnicaResponse,
+    summary="Consultar minha avaliação técnica do projeto",
+    description=(
+        "RF49. Devolve a avaliação de quem está logado, inclusive rascunho. Não existe rota "
+        "para consultar a avaliação de outro avaliador."
+    ),
+    responses=respostas_de_erro({401: ERRO_401, 403: ERRO_403, 404: ERRO_404_AVALIACAO}),
+)
+async def minha_avaliacao_tecnica(
+    submissao_id: UUID,
+    db: AsyncSession = Depends(get_session),
+    avaliador: Usuario = Depends(AVALIADOR_TECNICO),
+):
+    return await consultar_avaliacao_tecnica(db, avaliador, submissao_id)
+
+
+@router_avaliador.put(
+    "/{submissao_id}/avaliacao/rascunho",
+    response_model=AvaliacaoTecnicaResponse,
+    summary="Salvar rascunho da avaliação técnica",
+    description=(
+        "RF16, RF49. Cria ou substitui por inteiro o rascunho: aceita `{}`, notas incompletas, "
+        "parecer e classificação nulos (campos omitidos são limpos). Cada nota precisa estar "
+        "na escala do critério da rubrica PROJETO_FINAL publicada. Exige designação vigente, "
+        "sem conflito de interesse (RN13), e submissão final válida."
+    ),
+    responses=respostas_de_erro(
+        {
+            401: ERRO_401,
+            403: ERRO_403,
+            404: "Projeto não encontrado ou não designado a você",
+            409: ERRO_409_AVALIACAO,
+            422: "Critério repetido, inexistente ou de outra rubrica, ou nota fora da escala",
+        }
+    ),
+)
+async def salvar_rascunho_avaliacao_tecnica(
+    submissao_id: UUID,
+    dados: AvaliacaoTecnicaRascunho,
+    db: AsyncSession = Depends(get_session),
+    avaliador: Usuario = Depends(AVALIADOR_TECNICO),
+):
+    return await salvar_avaliacao_tecnica(db, avaliador, submissao_id, dados)
+
+
+@router_avaliador.post(
+    "/{submissao_id}/avaliacao/enviar",
+    response_model=AvaliacaoTecnicaResponse,
+    summary="Enviar a avaliação técnica (definitiva)",
+    description=(
+        "RF49, RN12. Sem corpo, envia o rascunho salvo; com corpo, valida e envia aquele "
+        "conteúdo. Exige nota em todos os critérios, parecer com texto e uma única "
+        "classificação: `IDEIAS_INOVADORAS`, `PRODUTOS_STARTUPS` ou `NAO_APROVADO`. A nota "
+        "final ponderada (0 a 10) é calculada no servidor. Depois de enviada não muda mais."
+    ),
+    responses=respostas_de_erro(
+        {
+            401: ERRO_401,
+            403: ERRO_403,
+            404: "Projeto não designado a você, ou envio sem corpo e sem rascunho salvo",
+            409: ERRO_409_AVALIACAO,
+            422: "Faltam notas, parecer ou classificação, ou nota fora da escala",
+        }
+    ),
+)
+async def enviar_avaliacao_tecnica(
+    submissao_id: UUID,
+    dados: AvaliacaoTecnicaRascunho | None = None,
+    db: AsyncSession = Depends(get_session),
+    avaliador: Usuario = Depends(AVALIADOR_TECNICO),
+):
+    return await salvar_avaliacao_tecnica(db, avaliador, submissao_id, dados, definitivo=True)
