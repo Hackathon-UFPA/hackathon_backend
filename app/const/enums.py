@@ -114,6 +114,14 @@ class RecomendacaoAvaliacao(StrEnum):
     REPROVACAO = "REPROVACAO"
 
 
+class ClassificacaoProjetoFinal(StrEnum):
+    """Classificação única dada pelo Comitê Técnico a cada projeto final (BE-S6-10)."""
+
+    IDEIAS_INOVADORAS = "IDEIAS_INOVADORAS"
+    PRODUTOS_STARTUPS = "PRODUTOS_STARTUPS"
+    NAO_APROVADO = "NAO_APROVADO"
+
+
 class CanalNotificacao(StrEnum):
     PLATAFORMA = "PLATAFORMA"
     EMAIL = "EMAIL"  # reservado: depende da decisão Q16 e da infraestrutura de e-mail

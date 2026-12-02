@@ -20,12 +20,12 @@ RF49 a RF51, RN20, RN21, RN26, Q07 e Q23. Todas as rotas exigem token e conta at
 
 ## Integração com a BE-S6-10
 
-A `main` oferece [designações técnicas e controle de conflitos pela BE-S6-09](avaliacao-tecnica.md). A BE-S6-10 ainda precisa fornecer as avaliações e a classificação técnica. `listar_notas_tecnicas` retorna vazio. Com pesos e homologação científica, os projetos ficam em `projetos_pendentes`, com `AVALIACAO_TECNICA_PENDENTE`. [Controller da nota final](../app/controllers/nota_final.py) · [Tarefa BE-S6-10](https://app.clickup.com/t/1dfej6fvr1x)
+A BE-S6-10 ([avaliação técnica](avaliacao-tecnica.md#avaliação-técnica-pela-rubrica--be-s6-10)) alimenta o ranking pelo [controller da nota final](../app/controllers/nota_final.py):
 
-- Consultar por edição e `submissao_id`, reutilizando as designações vigentes e elegíveis da BE-S6-09 e a validação da submissão final.
-- Contar os designados elegíveis e incluir uma única nota de cada designado, de envio definitivo válido, completo pela rubrica técnica publicada e com os campos obrigatórios da RF49. Rascunhos e avaliações de designações removidas ou inelegíveis ficam de fora.
-- Fornecer a classificação **consolidada** como código e título da trilha ou `NAO_APROVADO`. `None` indica decisão pendente. O ranking aguarda a conclusão da distribuição, as notas de todas as designações elegíveis e a decisão consolidada.
-- Incluir avaliações técnicas iniciadas, inclusive rascunhos, em `existe_avaliacao_iniciada`. A criação da avaliação técnica deve usar o mesmo bloqueio da linha da edição que protege a atualização de pesos.
+- `listar_notas_tecnicas` usa as designações vigentes e elegíveis da BE-S6-09 (sem impedimento RN13) e uma nota por designado, só de avaliação `ENVIADA`. Rascunhos e avaliações de designações removidas ou inelegíveis ficam de fora.
+- Enquanto a distribuição não preencher as vagas (`avaliadores_por_projeto_final`), o número de designados considerado é o de vagas, e o projeto fica em `AVALIACAO_TECNICA_PENDENTE`.
+- **Classificação consolidada (provisória, Q07):** com todas as avaliações enviadas, vence a classificação escolhida pela maioria absoluta dos avaliadores. Empate ou divergência sem maioria fica em `CLASSIFICACAO_TECNICA_PENDENTE`.
+- `existe_avaliacao_iniciada` considera também avaliações técnicas, inclusive rascunhos. A avaliação técnica trava a mesma linha da edição que protege a atualização dos pesos.
 
 ## Quem entra e de onde vem cada nota
 

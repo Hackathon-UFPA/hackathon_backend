@@ -6,6 +6,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.const.enums import PapelUsuario
 from app.db.db import get_session
 from app.models import Usuario
+from app.schemas.avaliacao_tecnica import AvaliacaoTecnicaRascunho, AvaliacaoTecnicaResponse
 from app.schemas.designacao_projeto_final import (
     ConfiguracaoAvaliacaoTecnicaResponse,
     ConfiguracaoAvaliacaoTecnicaUpdate,
@@ -18,6 +19,8 @@ from app.schemas.designacao_projeto_final import (
 )
 from app.security.dependencias import exigir_papeis
 from app.security.organizacao import gestor_da_proposta, gestor_do_hackathon
+from app.services.avaliacao_tecnica import consultar as consultar_avaliacao_tecnica
+from app.services.avaliacao_tecnica import salvar as salvar_avaliacao_tecnica
 from app.services.designacao_projeto_final import (
     baixar_relatorio_do_meu_projeto,
     configurar,
@@ -266,3 +269,86 @@ async def baixar_relatorio_do_projeto(
 ):
     pdf = await baixar_relatorio_do_meu_projeto(db, avaliador, submissao_id)
     return resposta_relatorio_pdf(pdf)
+
+
+ERRO_404_AVALIACAO = "Projeto não designado a você, ou avaliação ainda não salva"
+ERRO_409_AVALIACAO = (
+    "Avaliação já enviada, projeto sem submissão final válida, rubrica PROJETO_FINAL não "
+    "publicada ou hackathon finalizado ou cancelado"
+)
+
+
+@router_avaliador.get(
+    "/{submissao_id}/avaliacao",
+    response_model=AvaliacaoTecnicaResponse,
+    summary="Consultar minha avaliação técnica do projeto",
+    description=(
+        "RF49. Devolve a avaliação de quem está logado, inclusive rascunho. Não existe rota "
+        "para consultar a avaliação de outro avaliador."
+    ),
+    responses=respostas_de_erro({401: ERRO_401, 403: ERRO_403, 404: ERRO_404_AVALIACAO}),
+)
+async def minha_avaliacao_tecnica(
+    submissao_id: UUID,
+    db: AsyncSession = Depends(get_session),
+    avaliador: Usuario = Depends(AVALIADOR_TECNICO),
+):
+    return await consultar_avaliacao_tecnica(db, avaliador, submissao_id)
+
+
+@router_avaliador.put(
+    "/{submissao_id}/avaliacao/rascunho",
+    response_model=AvaliacaoTecnicaResponse,
+    summary="Salvar rascunho da avaliação técnica",
+    description=(
+        "RF16, RF49. Cria ou substitui por inteiro o rascunho: aceita `{}`, notas incompletas, "
+        "parecer e classificação nulos (campos omitidos são limpos). Cada nota precisa estar "
+        "na escala do critério da rubrica PROJETO_FINAL publicada. Exige designação vigente, "
+        "sem conflito de interesse (RN13), e submissão final válida."
+    ),
+    responses=respostas_de_erro(
+        {
+            401: ERRO_401,
+            403: ERRO_403,
+            404: "Projeto não encontrado ou não designado a você",
+            409: ERRO_409_AVALIACAO,
+            422: "Critério repetido, inexistente ou de outra rubrica, ou nota fora da escala",
+        }
+    ),
+)
+async def salvar_rascunho_avaliacao_tecnica(
+    submissao_id: UUID,
+    dados: AvaliacaoTecnicaRascunho,
+    db: AsyncSession = Depends(get_session),
+    avaliador: Usuario = Depends(AVALIADOR_TECNICO),
+):
+    return await salvar_avaliacao_tecnica(db, avaliador, submissao_id, dados)
+
+
+@router_avaliador.post(
+    "/{submissao_id}/avaliacao/enviar",
+    response_model=AvaliacaoTecnicaResponse,
+    summary="Enviar a avaliação técnica (definitiva)",
+    description=(
+        "RF49, RN12. Sem corpo, envia o rascunho salvo; com corpo, valida e envia aquele "
+        "conteúdo. Exige nota em todos os critérios, parecer com texto e uma única "
+        "classificação: `IDEIAS_INOVADORAS`, `PRODUTOS_STARTUPS` ou `NAO_APROVADO`. A nota "
+        "final ponderada (0 a 10) é calculada no servidor. Depois de enviada não muda mais."
+    ),
+    responses=respostas_de_erro(
+        {
+            401: ERRO_401,
+            403: ERRO_403,
+            404: "Projeto não designado a você, ou envio sem corpo e sem rascunho salvo",
+            409: ERRO_409_AVALIACAO,
+            422: "Faltam notas, parecer ou classificação, ou nota fora da escala",
+        }
+    ),
+)
+async def enviar_avaliacao_tecnica(
+    submissao_id: UUID,
+    dados: AvaliacaoTecnicaRascunho | None = None,
+    db: AsyncSession = Depends(get_session),
+    avaliador: Usuario = Depends(AVALIADOR_TECNICO),
+):
+    return await salvar_avaliacao_tecnica(db, avaliador, submissao_id, dados, definitivo=True)

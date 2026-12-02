@@ -43,6 +43,9 @@ erDiagram
     submissoes ||--o{ designacoes_projeto_final : projeto_final
     usuarios ||--o{ designacoes_projeto_final : avalia_projeto_final
     equipes ||--o{ conflitos_projeto_final : conflito
+    submissoes ||--o{ avaliacoes_tecnicas : projeto_final_avaliado
+    usuarios ||--o{ avaliacoes_tecnicas : avalia_tecnicamente
+    avaliacoes_tecnicas ||--o{ notas_criterio_avaliacao_tecnica : tem
     hackathon ||--o{ temas : oferece
     temas ||--o{ submissoes : escolhido
     hackathon ||--o{ rubricas : avalia_com
@@ -93,6 +96,8 @@ erDiagram
 | `notas_criterio_avaliacao` | Nota Decimal por critério; `unique(avaliacao_id, criterio_id)` |
 | `designacoes_avaliacao` | Proposta designada a um avaliador (RF29); `unique(submissao_id, avaliador_id)`. A nota continua em `avaliacoes` |
 | `designacoes_projeto_final` | Projeto final (proposta aprovada) designado a um avaliador do Comitê Técnico (RF47, RF48). Nunca apagada: redistribuir preenche `removida_em`/`removida_por`; índice único parcial nas vigentes |
+| `avaliacoes_tecnicas` | Avaliação do projeto final pelo Comitê Técnico (BE-S6-10): uma por projeto/avaliador, rubrica `PROJETO_FINAL` da mesma edição (trigger), parecer, `classificacao` e `nota_final`. Enviada é imutável (trigger) |
+| `notas_criterio_avaliacao_tecnica` | Nota por critério da avaliação técnica; `unique(avaliacao_id, criterio_id)`; sem mudanças depois do envio (trigger) |
 | `conflitos_projeto_final` | Conflito de interesse declarado avaliador × equipe (RN13); `unique(equipe_id, avaliador_id)`, `motivo` obrigatório |
 | `homologacoes_resultado` | Homologação do resultado da avaliação (RF31): quem, quando e totais; uma por hackathon, sem `UPDATE` (trigger) |
 | `resultados_proposta` | Retrato de cada proposta na homologação: equipe, tema, título, média, classificação, recomendações e `aprovada`; sem `UPDATE` (trigger) |
@@ -128,6 +133,7 @@ Definidos como `ENUM` nativo no Postgres (migration) e espelhados em [`app/const
 | `tipo_protocolo`     | `INSCRICAO_EQUIPE`, `PROPOSTA`                                                                  |
 | `status_avaliacao`    | `RASCUNHO`, `ENVIADA` |
 | `recomendacao_avaliacao` | `APROVACAO`, `REPROVACAO` |
+| `classificacao_projeto_final` | `IDEIAS_INOVADORAS`, `PRODUTOS_STARTUPS`, `NAO_APROVADO` |
 | `fase_rubrica` | `PROPOSTA` (padrão; avaliação científica), `PROJETO_FINAL` |
 | `canal_notificacao` | `PLATAFORMA`, `EMAIL` (reservado e sem uso: o e-mail é rastreado em `emails_outbox`) |
 | `status_envio_notificacao` | `PENDENTE`, `ENVIADO`, `FALHA` |

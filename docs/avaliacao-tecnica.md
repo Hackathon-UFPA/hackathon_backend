@@ -51,10 +51,9 @@ travada (`SELECT ... FOR UPDATE`) durante a operação.
 
 **Bloqueios.** Hackathon `FINALIZADO` ou `CANCELADO` bloqueia configurar, distribuir, redistribuir e registrar conflito (409).
 
-**Pendente para a BE-S6-10.** A criação da avaliação deverá exigir submissão final válida e
-designação elegível sem conflito. Na mesma trava do hackathon, a consulta de avaliações iniciadas
-deverá alimentar `_projetos_com_avaliacao_iniciada`. A distribuição pula esses projetos e a
-redistribuição responde 409 quando essa consulta informar que o projeto já iniciou a avaliação.
+**Avaliação iniciada (BE-S6-10).** Um projeto com qualquer avaliação técnica registrada,
+inclusive rascunho, fica de fora da distribuição e não pode ser redistribuído (409). A consulta
+roda sob a mesma trava do hackathon usada para criar a avaliação.
 
 ## Correções complementares da BE-S6-09 (PR #32)
 
@@ -97,3 +96,69 @@ com `null` ou preencher uma configuração nula. Enviar o valor já persistido, 
 A correção afeta [`services/hackathon.py`](../app/services/hackathon.py),
 [`views/hackathons.py`](../app/views/hackathons.py) e
 [`services/designacao_projeto_final.py`](../app/services/designacao_projeto_final.py).
+
+## Avaliação técnica pela rubrica — BE-S6-10
+
+RF16, RF48, RF49, RN10 a RN13 e RN20. Tabelas próprias (`avaliacoes_tecnicas` e
+`notas_criterio_avaliacao_tecnica`): **não se mistura com a avaliação científica**.
+
+| Rota | Quem acessa | O que faz |
+|------|-------------|-----------|
+| `GET /comite-tecnico/projetos-finais/{submissao_id}/avaliacao` | Avaliador designado | Sua própria avaliação, inclusive rascunho; 404 se ainda não existe |
+| `PUT /comite-tecnico/projetos-finais/{submissao_id}/avaliacao/rascunho` | Avaliador designado | Cria ou substitui por inteiro seu rascunho |
+| `POST /comite-tecnico/projetos-finais/{submissao_id}/avaliacao/enviar` | Avaliador designado | Valida e envia a avaliação definitiva e imutável |
+
+**Quem avalia.** As mesmas regras da consulta do projeto: designação vigente, Comitê Técnico com
+conta ativa da organização do hackathon e sem impedimento RN13 (integrante, mentor atual ou
+antigo, conflito declarado). Sem isso, 404 com a mesma mensagem de projeto inexistente, para não
+revelar projetos alheios. Outros perfis recebem 403. A designação é conferida de novo depois da
+trava, então uma redistribuição concorrente tira o acesso antes de gravar.
+
+**Pré-condições (409).** O projeto precisa de submissão final válida (BE-S6-07), a edição
+precisa ter a rubrica `PROJETO_FINAL` publicada (a rubrica `PROPOSTA` não serve) e o hackathon
+não pode estar `FINALIZADO` ou `CANCELADO`.
+
+Exemplo de corpo para salvar rascunho ou enviar:
+
+```json
+{
+  "notas": [
+    {"criterio_id": "00000000-0000-0000-0000-000000000001", "nota": "7.35"},
+    {"criterio_id": "00000000-0000-0000-0000-000000000002", "nota": "4"}
+  ],
+  "parecer": "Arquitetura consistente, testes automatizados e deploy documentado.",
+  "classificacao": "PRODUTOS_STARTUPS"
+}
+```
+
+- **Rascunho.** `PUT .../rascunho` substitui todo o conteúdo: aceita `{}`, notas incompletas e
+  parecer ou classificação nulos. Mesmo no rascunho, cada nota precisa estar na escala do seu
+  critério e pertencer à rubrica `PROJETO_FINAL`; critério repetido ou de outra rubrica responde
+  422.
+- **Envio.** `POST .../enviar` sem corpo envia o rascunho salvo (404 se não houver); com corpo,
+  valida e envia aquele conteúdo. Exige nota em todos os critérios, parecer com texto e **uma**
+  classificação: `IDEIAS_INOVADORAS`, `PRODUTOS_STARTUPS` ou `NAO_APROVADO` (422 se faltar).
+  O backend não aceita `nota_final`, `status` nem `avaliador_id` no corpo.
+- **Nota ponderada.** Calculada no servidor no envio, com a mesma fórmula da avaliação
+  científica (normalização 0 a 10, pesos percentuais, `ROUND_HALF_UP` em duas casas; ver
+  [avaliacao.md](avaliacao.md#nota-ponderada)). Fica nula no rascunho.
+- **Imutabilidade.** Enviada, qualquer nova gravação responde 409. No banco, triggers impedem
+  alterar a avaliação enviada e incluir, alterar ou remover suas notas.
+- **Sigilo.** Não existe rota para ler a avaliação de outro avaliador. As avaliações enviadas
+  alimentam o ranking da BE-S6-11; a divulgação fica para a BE-S6-12.
+- **Pesos da nota final.** A primeira avaliação técnica salva, mesmo rascunho, trava os pesos da
+  nota final (BE-S6-11).
+- **Concorrência.** Salvar e enviar travam a linha do hackathon (a mesma trava da distribuição e
+  da redistribuição). Dois envios simultâneos resultam em um sucesso e um 409.
+
+**Pendências a confirmar com o Squad 1:**
+
+- a classificação é escolhida por cada avaliador; o ranking (BE-S6-11) usa, provisoriamente, a
+  maioria absoluta dos avaliadores do projeto, e empate fica pendente
+  (ver [nota-final.md](nota-final.md#integração-com-a-be-s6-10));
+- a escala 0 a 10 e o arredondamento repetem a hipótese da avaliação científica;
+- os critérios mínimos da rubrica `PROJETO_FINAL` continuam os provisórios da RN10.
+
+---
+
+[← Voltar ao README](../README.md)

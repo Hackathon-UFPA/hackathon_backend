@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.controllers.avaliacao_tecnica import projetos_com_avaliacao_tecnica
 from app.controllers.designacao_projeto_final import (
     adicionar,
     contar_tecnicos_entre,
@@ -99,8 +100,9 @@ async def _projetos(db: AsyncSession, hackathon_id: UUID) -> list[ResultadoPropo
 async def _projetos_com_avaliacao_iniciada(
     db: AsyncSession, submissao_ids: list[UUID]
 ) -> set[UUID]:
-    # BE-S6-10: consultar avaliações iniciadas sob a mesma trava usada para iniciar uma avaliação.
-    return set()
+    """BE-S6-10: projetos com avaliação técnica registrada (inclusive rascunho). Chamada sob a
+    trava do hackathon, a mesma que a avaliação usa ao ser criada."""
+    return await projetos_com_avaliacao_tecnica(db, submissao_ids)
 
 
 async def configurar(

@@ -206,6 +206,33 @@ def _consulta_projetos_designados(consulta, avaliador_id: UUID):
     )
 
 
+async def listar_designacoes_elegiveis_do_hackathon(
+    db: AsyncSession, hackathon_id: UUID
+) -> list[tuple[UUID, UUID]]:
+    """Pares (submissao_id, avaliador_id) das designações vigentes do hackathon cujo avaliador
+    continua elegível e sem impedimento RN13: as mesmas regras do acesso do avaliador."""
+    designacao = DesignacaoProjetoFinal
+    impedimentos = (
+        ~select(equipe)
+        .where(equipe == designacao.equipe_id, avaliador == designacao.avaliador_id)
+        .correlate(designacao)
+        .exists()
+        for equipe, avaliador in _vinculos_impeditivos()
+    )
+    consulta = (
+        select(designacao.submissao_id, designacao.avaliador_id)
+        .join(Hackathon, col(Hackathon.id) == col(designacao.hackathon_id))
+        .join(Usuario, col(Usuario.id) == col(designacao.avaliador_id))
+        .where(
+            designacao.hackathon_id == hackathon_id,
+            col(designacao.removida_em).is_(None),
+            *_elegivel(Hackathon.organizacao_id),
+            *impedimentos,
+        )
+    )
+    return [(s, a) for s, a in (await db.exec(consulta)).all()]
+
+
 def _vinculo_submissao_final_validada():
     return and_(
         SubmissaoFinal.submissao_id == Submissao.id,
