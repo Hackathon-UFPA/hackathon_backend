@@ -66,7 +66,8 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Central de notificações in-app | RF19, RF22, RF28, RF33, RF38, RF53, RF60, RF61, BE-S5-04 | Concluído (produtores de chat e prazo: BE-S6-06 e BE-S7-06/07) |
 | Atribuição de mentores | RF38, RN16, RN24, RN33, BE-S5-11 | Concluído (publicado na central in-app) |
 | Feedbacks do mentor e histórico da mentoria | RF40, RF42, RN16, RN17, BE-S6-03 | Concluído, com lista de status e Q24 pendentes (ver [Feedbacks do mentor](docs/feedbacks-mentoria.md)) |
-| Ranking por trilha e composição da nota final | RF50, RF51, RN20, RN26, BE-S6-11 | Concluído, com pesos e consolidação provisórios até Q07 e Q23 e sem notas técnicas até a BE-S6-10 (ver [Nota final](docs/nota-final.md)) |
+| Chat privado equipe–mentor | RF43, RF38, RF60, RN16, BE-S6-05 | Concluído, com Q30, acesso do gestor, tamanho e ritmo pendentes do grupo (ver [Chat da mentoria](docs/chat-mentoria.md)) |
+| Ranking por trilha e composição da nota final | RF50, RF51, RN20, RN26, BE-S6-11 | Cálculo e API disponíveis. Ranking e divulgação dependem da BE-S6-10 e dos alinhamentos Q07 e Q23 (ver [Nota final](docs/nota-final.md)) |
 | Painel do mentor | RF41, RF39, RF42, RN16, BE-S6-04 | Concluído, com visibilidade restrita até a Q24 e sem sessões individuais, ainda não modeladas (ver [Painel do mentor](docs/painel-mentor.md)) |
 
 ### Notificação do resultado e somente leitura (BE-S4-12)

@@ -62,31 +62,34 @@ class ComposicaoNotaFinalResponse(BaseModel):
         default=None, description="Média do Comitê Técnico; null enquanto houver avaliação pendente"
     )
     peso_tecnico: Decimal
-    avaliacoes_tecnicas: int = Field(description="Avaliações técnicas que entraram na média")
+    avaliacoes_tecnicas: int = Field(description="Avaliações técnicas válidas concluídas")
     nota_final: Decimal | None = Field(
         default=None,
         description=(
             "(nota científica x peso científico + nota técnica x peso técnico) / 100, duas casas "
-            "(HALF_UP) só no fim; null enquanto a nota técnica estiver pendente"
+            "(HALF_UP) só no fim. Fica nula enquanto a avaliação ou classificação técnica "
+            "estiver pendente."
         ),
     )
 
 
-class ProjetoClassificadoResponse(BaseModel):
+class ProjetoRankingResponse(BaseModel):
     submissao_id: UUID
     equipe_id: UUID
     equipe_nome: str | None = None
     titulo: str | None = None
+    tema_id: UUID | None = None
+    tema_titulo: str | None = None
     posicao: int | None = Field(
-        default=None, description="Posição na trilha, sem empates; null sem nota final"
+        default=None, description="Posição na trilha após a consolidação da edição"
     )
     composicao: ComposicaoNotaFinalResponse
 
 
 class TrilhaRankingResponse(BaseModel):
-    tema_id: UUID | None = Field(default=None, description="null: propostas sem tema")
-    tema_titulo: str | None = None
-    projetos: list[ProjetoClassificadoResponse]
+    codigo: str
+    titulo: str
+    projetos: list[ProjetoRankingResponse]
 
 
 class RankingResponse(BaseModel):
@@ -98,6 +101,8 @@ class RankingResponse(BaseModel):
     visivel_para_equipes: bool
     pendencias: list[PendenciaNotaFinalResponse]
     trilhas: list[TrilhaRankingResponse]
+    projetos_pendentes: list[ProjetoRankingResponse]
+    projetos_nao_aprovados: list[ProjetoRankingResponse]
 
 
 class NotaFinalEquipeResponse(BaseModel):

@@ -108,7 +108,7 @@ capacidade do mentor (`max_equipes`).
 - **Feedbacks (BE-S6-03).** Os campos de feedback do painel estão na seção seguinte. As
   decisões pendentes de status, Q24, e-mail e correção estão em
   [Feedbacks do mentor](feedbacks-mentoria.md#decisões-pendentes).
-- **Chat (BE-S6-05).** Fica fora deste card.
+- **Chat (BE-S6-05).** Fica fora deste card; veja [Chat da mentoria](chat-mentoria.md).
 - **Contrato com o frontend.** Precisa de revisão com o time de frontend.
 
 ## Testes

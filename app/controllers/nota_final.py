@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 from uuid import UUID
 
 from sqlmodel import col, select
@@ -11,7 +12,7 @@ from app.models import Avaliacao, ResultadoProposta, Submissao
 
 @dataclass(frozen=True)
 class ProjetoAprovado:
-    """Proposta aprovada na homologação (RF31), com os dados que o ranking agrupa e desempata."""
+    """Proposta aprovada na homologação (RF31), com tema e dados para o desempate."""
 
     submissao_id: UUID
     equipe_id: UUID
@@ -25,11 +26,23 @@ class ProjetoAprovado:
 
 
 @dataclass(frozen=True)
+class TrilhaTecnica:
+    """Trilha da classificação técnica, identificada por um código estável da edição."""
+
+    codigo: str
+    titulo: str
+
+
+type ClassificacaoTecnica = TrilhaTecnica | Literal["NAO_APROVADO"]
+
+
+@dataclass(frozen=True)
 class NotasTecnicas:
-    """Avaliações do Comitê Técnico de um projeto final. Só as completas entram em `notas`."""
+    """Insumos técnicos de um projeto final, com classificação já consolidada quando disponível."""
 
     designados: int = 0
     notas: list[Decimal] = field(default_factory=list)
+    classificacao: ClassificacaoTecnica | None = None
 
 
 async def listar_projetos_aprovados(
@@ -60,12 +73,11 @@ async def listar_projetos_aprovados(
 
 
 async def listar_notas_tecnicas(db: AsyncSession, hackathon_id: UUID) -> dict[UUID, NotasTecnicas]:
-    """Fonte da nota do Comitê Técnico, por `submissao_id`.
+    """Fonte dos resultados do Comitê Técnico da edição, por `submissao_id`.
 
-    A avaliação técnica (BE-S6-10) ainda não existe, então não há nota a ler: todo projeto sem
-    entrada aqui fica com `AVALIACAO_TECNICA_PENDENTE`. Quando a BE-S6-10 chegar, é só aqui que
-    o ranking passa a ler as avaliações técnicas COMPLETAS dos avaliadores designados (mesmo
-    critério de completude da RF30), sem mexer no cálculo."""
+    A BE-S6-10 deve validar a distribuição das designações vigentes e elegíveis, incluir apenas
+    uma nota definitiva e válida de cada designado e fornecer a classificação consolidada quando
+    todas as vagas estiverem preenchidas e avaliadas. A consulta hoje retorna vazia."""
     return {}
 
 

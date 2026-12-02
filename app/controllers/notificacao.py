@@ -19,18 +19,30 @@ def adicionar_notificacoes_centrais(db: AsyncSession, notificacoes: list[Notific
     db.add_all(notificacoes)
 
 
-async def inserir_ignorando_repetidas(db: AsyncSession, valores: list[dict]) -> int:
+async def inserir_ignorando_repetidas(
+    db: AsyncSession, valores: list[dict], *, reabrir: bool = False
+) -> int:
     """Grava sem commit. Um aviso com a mesma (usuário, chave) já gravado é ignorado, mesmo
-    com duas transações ao mesmo tempo (a unicidade é do banco). Devolve quantos criou."""
+    com duas transações ao mesmo tempo (a unicidade é do banco). Devolve quantos criou.
+
+    Com `reabrir`, um aviso já **lido** com a mesma chave volta a não lido (`lida_em` nulo e
+    `criado_em` renovado) no mesmo comando atômico, sem SELECT antes. Se já estava não lido, nada
+    muda e ele não entra na contagem devolvida (que passa a somar os criados e os reabertos).
+    """
     if not valores:
         return 0
-    comando = (
-        insert(Notificacao)
-        .values(valores)
-        .on_conflict_do_nothing(index_elements=["usuario_id", "chave_idempotencia"])
-        .returning(col(Notificacao.id))
-    )
-    return len((await db.exec(comando)).all())
+    comando = insert(Notificacao).values(valores)
+    if reabrir:
+        comando = comando.on_conflict_do_update(
+            index_elements=["usuario_id", "chave_idempotencia"],
+            set_={"lida_em": None, "criado_em": AGORA_UTC},
+            where=col(Notificacao.lida_em).is_not(None),
+        )
+    else:
+        comando = comando.on_conflict_do_nothing(
+            index_elements=["usuario_id", "chave_idempotencia"]
+        )
+    return len((await db.exec(comando.returning(col(Notificacao.id)))).all())
 
 
 def _filtrar(consulta, usuario_id: UUID, lida: bool | None, tipo: TipoNotificacao | None):
@@ -123,6 +135,48 @@ async def marcar_do_convite_como_lidas(db: AsyncSession, usuario_id: UUID, convi
         .where(
             Notificacao.usuario_id == usuario_id,
             (chave == f"convite:{convite_id}") | chave.like(f"convite:{convite_id}:envio:%"),
+            col(Notificacao.lida_em).is_(None),
+        )
+        .values(lida_em=AGORA_UTC)
+        .returning(col(Notificacao.id))
+    )
+    return len((await db.exec(comando)).all())
+
+
+async def marcar_do_chat_como_lidas(db: AsyncSession, usuario_id: UUID, equipe_id: UUID) -> int:
+    """Marca como lidas (sem commit) as notificações do chat da equipe, de chave
+    `chat_mentoria:{equipe}:*`."""
+    comando = (
+        update(Notificacao)
+        .where(
+            Notificacao.usuario_id == usuario_id,
+            Notificacao.tipo == TipoNotificacao.CHAT,
+            col(Notificacao.chave_idempotencia).like(f"chat_mentoria:{equipe_id}:%"),
+            col(Notificacao.lida_em).is_(None),
+        )
+        .values(lida_em=AGORA_UTC)
+        .returning(col(Notificacao.id))
+    )
+    return len((await db.exec(comando)).all())
+
+
+# Avisos que só fazem sentido para o mentor vigente da equipe (chat, entrega parcial, submissão
+# final). Todos guardam `dados.equipe_id`.
+REFERENCIAS_DO_MENTOR_VIGENTE = ("CHAT_MENTORIA", "ENTREGA_MENTORIA", "SUBMISSAO_FINAL_MENTORIA")
+
+
+async def marcar_avisos_da_equipe_como_lidos(
+    db: AsyncSession, usuario_id: UUID, equipe_id: UUID
+) -> int:
+    """Marca como lidos (sem commit) os avisos de chat, entrega parcial e submissão final de uma
+    equipe para o mentor que deixou de acompanhá-la. Os demais avisos (inclusive o da própria
+    substituição) não mudam."""
+    comando = (
+        update(Notificacao)
+        .where(
+            Notificacao.usuario_id == usuario_id,
+            col(Notificacao.referencia_tipo).in_(REFERENCIAS_DO_MENTOR_VIGENTE),
+            Notificacao.dados["equipe_id"].astext == str(equipe_id),
             col(Notificacao.lida_em).is_(None),
         )
         .values(lida_em=AGORA_UTC)

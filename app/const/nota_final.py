@@ -12,3 +12,4 @@ class CodigoPendenciaNotaFinal(StrEnum):
     RESULTADO_NAO_HOMOLOGADO = "RESULTADO_NAO_HOMOLOGADO"
     # Projeto aprovado sem todas as avaliações técnicas concluídas (depende da BE-S6-10)
     AVALIACAO_TECNICA_PENDENTE = "AVALIACAO_TECNICA_PENDENTE"
+    CLASSIFICACAO_TECNICA_PENDENTE = "CLASSIFICACAO_TECNICA_PENDENTE"

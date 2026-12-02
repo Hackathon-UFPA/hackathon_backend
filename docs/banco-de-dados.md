@@ -2,7 +2,9 @@
 
 # Banco de dados
 
-BE-S6-11: `V202611271000__pesos_nota_final.sql` adiciona `hackathon.peso_comite_cientifico` e `peso_comite_tecnico` (`numeric(5,2)`, sem padrão, somam 100: `ck_hackathon_pesos_nota_final`) e `nota_final_visivel_equipes` (nasce `false`; só vira `true` com pesos: `ck_hackathon_nota_final_visivel`). A trava dos pesos pela abertura da avaliação fica no serviço. Detalhes em [Nota final](nota-final.md).
+BE-S6-11 usa `V202611271000__pesos_nota_final.sql` para adicionar os pesos (`numeric(5,2)`, sem padrão) e `nota_final_visivel_equipes` (padrão `false`). `V202612011000__integridade_pesos_nota_final.sql` exige que os pesos sejam ambos nulos ou ambos preenchidos, entre 0 e 100 e com soma 100. A visibilidade exige os dois pesos, e o serviço trava alterações após o início da avaliação. Detalhes em [Nota final](nota-final.md).
+
+BE-S6-05: `V202611261200__chat_mentoria.sql` adiciona `mensagens_chat_mentoria` (só inserção, com `seq` como cursor e lock por equipe no envio) e `leituras_chat_mentoria` (ponteiro de leitura por usuário e equipe). Detalhes em [Chat da mentoria](chat-mentoria.md).
 
 BE-S6-03: `V202611261100__feedbacks_mentoria.sql` adiciona `feedbacks_mentoria` (só inserção: trigger bloqueia `UPDATE` e `DELETE`, correção por `corrige_id`, idempotência por autor e chaves compostas para equipe, marco, entrega e correção). Detalhes em [Feedbacks do mentor](feedbacks-mentoria.md).
 

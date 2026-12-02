@@ -8,14 +8,21 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.controllers.nota_final import NotasTecnicas, ProjetoAprovado
+from app.controllers.nota_final import NotasTecnicas, ProjetoAprovado, TrilhaTecnica
 from app.schemas.nota_final import PesosNotaFinalUpdate
-from app.services.nota_final import arredondar, calcular_nota_final, montar_trilhas
+from app.services.nota_final import (
+    arredondar,
+    calcular_nota_final,
+    montar_trilhas,
+    pontuar_projetos,
+)
 
 pytestmark = pytest.mark.unit
 
 D = Decimal
 INICIO = datetime(2026, 11, 1, tzinfo=UTC)
+IDEIAS = TrilhaTecnica("IDEIAS_INOVADORAS", "Ideias Inovadoras")
+PRODUTOS = TrilhaTecnica("PRODUTOS_STARTUPS", "Produtos e Startups")
 
 
 def projeto(cientifica, *, tema=None, titulo_tema=None, enviado_em=INICIO, id_=None):
@@ -31,15 +38,16 @@ def projeto(cientifica, *, tema=None, titulo_tema=None, enviado_em=INICIO, id_=N
     )
 
 
-def tecnicas(*notas, designados=None):
+def tecnicas(*notas, designados=None, classificacao=IDEIAS):
     return NotasTecnicas(
         designados=len(notas) if designados is None else designados,
         notas=[D(n) for n in notas],
+        classificacao=classificacao,
     )
 
 
 def montar(projetos, notas, peso_c="40", peso_t="60"):
-    return montar_trilhas(projetos, notas, D(peso_c), D(peso_t))
+    return montar_trilhas(pontuar_projetos(projetos, notas, D(peso_c), D(peso_t)))
 
 
 def posicoes(trilhas):
@@ -123,16 +131,20 @@ def test_composicao_usa_media_simples_do_comite_tecnico_e_pesos_do_hackathon():
 
 def test_sem_avaliacao_tecnica_nao_ha_nota_final_nem_posicao():
     p = projeto("9")
-    (trilha,) = montar([p], {})
-    assert trilha.projetos[0].nota_final is None
-    assert trilha.projetos[0].posicao is None
+    (pontuado,) = pontuar_projetos([p], {}, D("40"), D("60"))
+    assert pontuado.nota_final is None
+    assert pontuado.posicao is None
+    assert montar_trilhas([pontuado]) == []
 
 
 def test_avaliacao_tecnica_parcial_nao_gera_nota_parcial():
     p = projeto("9")
-    (trilha,) = montar([p], {p.submissao_id: tecnicas("10", designados=2)})
-    assert trilha.projetos[0].nota_tecnica is None
-    assert trilha.projetos[0].nota_final is None
+    notas = {p.submissao_id: tecnicas("10", designados=2)}
+    (pontuado,) = pontuar_projetos([p], notas, D("40"), D("60"))
+    assert pontuado.nota_tecnica is None
+    assert pontuado.nota_final is None
+    assert pontuado.classificacao is None
+    assert montar_trilhas([pontuado]) == []
 
 
 # --- ranking por trilha e desempate ---------------------------------------------------------
@@ -142,38 +154,39 @@ def test_ranking_e_separado_por_trilha_e_cada_trilha_comeca_na_posicao_1():
     tema_a, tema_b = uuid4(), uuid4()
     a1, a2 = (
         projeto("5", tema=tema_a, titulo_tema="Água"),
-        projeto("9", tema=tema_a, titulo_tema="Água"),
+        projeto("9", tema=tema_b, titulo_tema="Saúde"),
     )
-    b1 = projeto("1", tema=tema_b, titulo_tema="Saúde")
+    b1 = projeto("1", tema=tema_a, titulo_tema="Água")
     notas = {
         a1.submissao_id: tecnicas("5"),
         a2.submissao_id: tecnicas("9"),
-        b1.submissao_id: tecnicas("1"),
+        b1.submissao_id: tecnicas("1", classificacao=PRODUTOS),
     }
-    agua, saude = montar([b1, a1, a2], notas, "50", "50")
-    assert (agua.tema_titulo, saude.tema_titulo) == ("Água", "Saúde")
-    assert [(p.projeto.submissao_id, p.posicao) for p in agua.projetos] == [
+    ideias, produtos = montar([b1, a1, a2], notas, "50", "50")
+    assert (ideias.codigo, produtos.codigo) == (IDEIAS.codigo, PRODUTOS.codigo)
+    assert [(p.projeto.submissao_id, p.posicao) for p in ideias.projetos] == [
         (a2.submissao_id, 1),
         (a1.submissao_id, 2),
     ]
-    assert [p.posicao for p in saude.projetos] == [1]  # nota baixa, mas é o único da trilha
+    assert [p.posicao for p in produtos.projetos] == [1]
 
 
-def test_projetos_sem_tema_formam_a_propria_trilha_no_fim():
+def test_projeto_sem_tema_usa_a_trilha_da_classificacao_tecnica():
     com_tema = projeto("5", tema=uuid4(), titulo_tema="Água")
     sem_tema = projeto("9")
     notas = {com_tema.submissao_id: tecnicas("5"), sem_tema.submissao_id: tecnicas("9")}
-    primeira, ultima = montar([sem_tema, com_tema], notas)
-    assert primeira.tema_titulo == "Água"
-    assert ultima.tema_id is None
+    (trilha,) = montar([sem_tema, com_tema], notas)
+    assert trilha.codigo == IDEIAS.codigo
+    assert trilha.projetos[0].projeto.tema_id is None
+    assert trilha.projetos[0].posicao == 1
 
 
-def test_sem_nota_final_vai_para_o_fim_da_trilha_sem_posicao():
+def test_projeto_pendente_na_edicao_impede_posicionar_os_demais():
     tema = uuid4()
     pendente = projeto("10", tema=tema, titulo_tema="T")
     pronto = projeto("1", tema=tema)
     (trilha,) = montar([pendente, pronto], {pronto.submissao_id: tecnicas("1")})
-    assert [p.posicao for p in trilha.projetos] == [1, None]
+    assert [p.posicao for p in trilha.projetos] == [None]
     assert trilha.projetos[0].projeto is pronto
 
 

@@ -92,10 +92,11 @@ Cada rota lista no Swagger os códigos que ela pode devolver.
 | Temas e rubrica                 | [temas-e-rubrica.md](temas-e-rubrica.md)                    |
 | Distribuição e avaliação científica | [avaliacao.md](avaliacao.md)                             |
 | Designação dos projetos finais (Comitê Técnico) | [avaliacao-tecnica.md](avaliacao-tecnica.md) |
-| Pesos, composição da nota final e ranking por trilha | [nota-final.md](nota-final.md) |
+| Pesos, composição da nota final e ranking por classificação técnica | [nota-final.md](nota-final.md) |
 | E-mails transacionais e fila de envio | [emails.md](emails.md)                                |
 | Painel do mentor                | [painel-mentor.md](painel-mentor.md)                        |
 | Feedbacks do mentor e histórico | [feedbacks-mentoria.md](feedbacks-mentoria.md)              |
+| Chat privado equipe–mentor      | [chat-mentoria.md](chat-mentoria.md)                        |
 
 ---
 

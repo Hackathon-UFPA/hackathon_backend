@@ -2,8 +2,8 @@
 
 Cada projeto aprovado na homologação (RF31) recebe duas notas de fase: a científica (média
 oficial gravada na homologação) e a técnica (média do Comitê Técnico). A nota final pondera as
-duas pelos pesos do hackathon, definidos antes da abertura da avaliação. O ranking é separado
-por trilha (o tema da proposta).
+duas pelos pesos do hackathon, definidos antes da abertura da avaliação. As trilhas vêm da
+classificação técnica consolidada (RF49, RN21).
 
 Fórmulas, todas em `Decimal`, com `ROUND_HALF_UP` em duas casas:
 
@@ -17,7 +17,6 @@ parcial favoreceria quem foi avaliado por menos gente. Desempate (sem posições
 nota técnica, maior nota científica, quem enviou a proposta antes e, por fim, o id.
 """
 
-import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -30,8 +29,10 @@ from app.const.enums import StatusHackathon
 from app.const.nota_final import CodigoPendenciaNotaFinal
 from app.controllers.hackathon import get_hackathon_para_atualizar
 from app.controllers.nota_final import (
+    ClassificacaoTecnica,
     NotasTecnicas,
     ProjetoAprovado,
+    TrilhaTecnica,
     existe_avaliacao_iniciada,
     listar_notas_tecnicas,
     listar_projetos_aprovados,
@@ -50,7 +51,7 @@ from app.schemas.nota_final import (
     NotaFinalEquipeResponse,
     PendenciaNotaFinalResponse,
     PesosNotaFinalResponse,
-    ProjetoClassificadoResponse,
+    ProjetoRankingResponse,
     RankingResponse,
     TrilhaRankingResponse,
     VisibilidadeNotaFinalResponse,
@@ -95,18 +96,16 @@ class ProjetoPontuado:
         tecnicas = self.notas_tecnicas
         return tecnicas.designados > 0 and len(tecnicas.notas) == tecnicas.designados
 
+    @property
+    def classificacao(self) -> ClassificacaoTecnica | None:
+        return self.notas_tecnicas.classificacao if self.tecnica_completa else None
+
 
 @dataclass
 class Trilha:
-    tema_id: UUID | None
-    tema_titulo: str | None
+    codigo: str
+    titulo: str
     projetos: list[ProjetoPontuado]
-
-
-def _chave_de_titulo(titulo: str | None) -> tuple[bool, str]:
-    """Ordem alfabética sem acento nem caixa ('Água' antes de 'Saúde'); sem título, no fim."""
-    sem_acento = unicodedata.normalize("NFKD", titulo or "").encode("ascii", "ignore").decode()
-    return titulo is None, sem_acento.casefold()
 
 
 def _chave_de_posicao(p: ProjetoPontuado) -> tuple:
@@ -123,46 +122,52 @@ def _chave_de_posicao(p: ProjetoPontuado) -> tuple:
     )
 
 
-def montar_trilhas(
+def pontuar_projetos(
     projetos: list[ProjetoAprovado],
     tecnicas: dict[UUID, NotasTecnicas],
     peso_cientifico: Decimal,
     peso_tecnico: Decimal,
-) -> list[Trilha]:
-    """Calcula as notas e posiciona cada projeto dentro da própria trilha. Função pura."""
-    por_trilha: dict[UUID | None, Trilha] = {}
-    for projeto in projetos:
+) -> list[ProjetoPontuado]:
+    pontuados = []
+    for projeto in sorted(projetos, key=lambda p: p.submissao_id):
         pontuado = ProjetoPontuado(projeto, tecnicas.get(projeto.submissao_id, NotasTecnicas()))
         if pontuado.tecnica_completa:
-            pontuado.nota_tecnica = media_das_notas(pontuado.notas_tecnicas.notas)
+            nota_tecnica = media_das_notas(pontuado.notas_tecnicas.notas)
+            assert nota_tecnica is not None
+            pontuado.nota_tecnica = nota_tecnica
+        if pontuado.classificacao is not None and pontuado.nota_tecnica is not None:
             pontuado.nota_final = calcular_nota_final(
                 projeto.nota_cientifica, pontuado.nota_tecnica, peso_cientifico, peso_tecnico
             )
+        pontuados.append(pontuado)
+    return pontuados
+
+
+def montar_trilhas(projetos: list[ProjetoPontuado]) -> list[Trilha]:
+    """Numera os projetos por trilha após a consolidação técnica da edição."""
+    por_trilha: dict[str, Trilha] = {}
+    for pontuado in projetos:
+        classificacao = pontuado.classificacao
+        if not isinstance(classificacao, TrilhaTecnica):
+            continue
         trilha = por_trilha.setdefault(
-            projeto.tema_id, Trilha(projeto.tema_id, projeto.tema_titulo, [])
+            classificacao.codigo, Trilha(classificacao.codigo, classificacao.titulo, [])
         )
         trilha.projetos.append(pontuado)
 
-    for trilha in por_trilha.values():
-        com_nota = sorted(
-            (p for p in trilha.projetos if p.nota_final is not None), key=_chave_de_posicao
-        )
-        for posicao, pontuado in enumerate(com_nota, start=1):
-            pontuado.posicao = posicao
-        # Sem nota final vai para o fim, em ordem estável
-        trilha.projetos.sort(
-            key=lambda p: (p.posicao is None, p.posicao or 0, str(p.projeto.submissao_id))
-        )
-    return sorted(
-        por_trilha.values(),
-        key=lambda t: (*_chave_de_titulo(t.tema_titulo), str(t.tema_id)),
-    )
+    trilhas = sorted(por_trilha.values(), key=lambda t: t.codigo)
+    if all(p.classificacao is not None for p in projetos):
+        for trilha in trilhas:
+            trilha.projetos.sort(key=_chave_de_posicao)
+            for posicao, pontuado in enumerate(trilha.projetos, start=1):
+                pontuado.posicao = posicao
+    return trilhas
 
 
 @dataclass
 class _Consolidado:
     homologado: bool
-    trilhas: list[Trilha]
+    projetos: list[ProjetoPontuado]
     pendencias: list[PendenciaNotaFinalResponse]
 
 
@@ -175,7 +180,7 @@ async def _calcular(db: AsyncSession, hackathon: Hackathon) -> _Consolidado:
         pendencias.append(
             PendenciaNotaFinalResponse(
                 codigo=CodigoPendenciaNotaFinal.PESOS_NAO_CONFIGURADOS,
-                mensagem="Configure os pesos dos comitês antes de abrir a avaliação.",
+                mensagem="Os pesos dos comitês ainda não foram definidos para esta edição.",
             )
         )
     homologacao = await get_homologacao(db, hackathon.id)
@@ -190,29 +195,33 @@ async def _calcular(db: AsyncSession, hackathon: Hackathon) -> _Consolidado:
         return _Consolidado(homologacao is not None, [], pendencias)
 
     projetos = await listar_projetos_aprovados(db, homologacao.id)
-    trilhas = montar_trilhas(
+    pontuados = pontuar_projetos(
         projetos,
         await listar_notas_tecnicas(db, hackathon.id),
         hackathon.peso_comite_cientifico,
         hackathon.peso_comite_tecnico,
     )
-    for trilha in trilhas:
-        for pontuado in trilha.projetos:
-            if pontuado.tecnica_completa:
-                continue
+    for pontuado in pontuados:
+        if pontuado.classificacao is not None:
+            continue
+        projeto = pontuado.projeto
+        titulo = projeto.titulo or str(projeto.submissao_id)
+        if not pontuado.tecnica_completa:
             tecnicas = pontuado.notas_tecnicas
-            titulo = pontuado.projeto.titulo or str(pontuado.projeto.submissao_id)
-            pendencias.append(
-                PendenciaNotaFinalResponse(
-                    codigo=CodigoPendenciaNotaFinal.AVALIACAO_TECNICA_PENDENTE,
-                    mensagem=(
-                        f"O projeto '{titulo}' tem {len(tecnicas.notas)} de "
-                        f"{tecnicas.designados} avaliação(ões) técnica(s) concluída(s)."
-                    ),
-                    submissao_id=pontuado.projeto.submissao_id,
-                )
+            codigo = CodigoPendenciaNotaFinal.AVALIACAO_TECNICA_PENDENTE
+            mensagem = (
+                f"O projeto '{titulo}' tem {len(tecnicas.notas)} de "
+                f"{tecnicas.designados} avaliação(ões) técnica(s) concluída(s)."
             )
-    return _Consolidado(True, trilhas, pendencias)
+        else:
+            codigo = CodigoPendenciaNotaFinal.CLASSIFICACAO_TECNICA_PENDENTE
+            mensagem = f"A classificação técnica do projeto '{titulo}' ainda não foi consolidada."
+        pendencias.append(
+            PendenciaNotaFinalResponse(
+                codigo=codigo, mensagem=mensagem, submissao_id=projeto.submissao_id
+            )
+        )
+    return _Consolidado(True, pontuados, pendencias)
 
 
 def _composicao(
@@ -294,31 +303,42 @@ async def consultar_ranking(db: AsyncSession, hackathon_id: UUID) -> RankingResp
     hackathon = await _hackathon_ou_404(db, hackathon_id)
     consolidado = await _calcular(db, hackathon)
     peso_c, peso_t = hackathon.peso_comite_cientifico, hackathon.peso_comite_tecnico
+
+    def projeto_response(pontuado: ProjetoPontuado) -> ProjetoRankingResponse:
+        projeto = pontuado.projeto
+        return ProjetoRankingResponse(
+            submissao_id=projeto.submissao_id,
+            equipe_id=projeto.equipe_id,
+            equipe_nome=projeto.equipe_nome,
+            titulo=projeto.titulo,
+            tema_id=projeto.tema_id,
+            tema_titulo=projeto.tema_titulo,
+            posicao=pontuado.posicao,
+            composicao=_composicao(pontuado, peso_c, peso_t),
+        )
+
+    pode_liberar = not consolidado.pendencias
     return RankingResponse(
         hackathon_id=hackathon.id,
         peso_comite_cientifico=peso_c,
         peso_comite_tecnico=peso_t,
         homologado=consolidado.homologado,
-        pode_liberar_para_equipes=not consolidado.pendencias,
-        visivel_para_equipes=hackathon.nota_final_visivel_equipes,
+        pode_liberar_para_equipes=pode_liberar,
+        visivel_para_equipes=pode_liberar and hackathon.nota_final_visivel_equipes,
         pendencias=consolidado.pendencias,
         trilhas=[
             TrilhaRankingResponse(
-                tema_id=trilha.tema_id,
-                tema_titulo=trilha.tema_titulo,
-                projetos=[
-                    ProjetoClassificadoResponse(
-                        submissao_id=p.projeto.submissao_id,
-                        equipe_id=p.projeto.equipe_id,
-                        equipe_nome=p.projeto.equipe_nome,
-                        titulo=p.projeto.titulo,
-                        posicao=p.posicao,
-                        composicao=_composicao(p, peso_c, peso_t),
-                    )
-                    for p in trilha.projetos
-                ],
+                codigo=trilha.codigo,
+                titulo=trilha.titulo,
+                projetos=[projeto_response(p) for p in trilha.projetos],
             )
-            for trilha in consolidado.trilhas
+            for trilha in montar_trilhas(consolidado.projetos)
+        ],
+        projetos_pendentes=[
+            projeto_response(p) for p in consolidado.projetos if p.classificacao is None
+        ],
+        projetos_nao_aprovados=[
+            projeto_response(p) for p in consolidado.projetos if p.classificacao == "NAO_APROVADO"
         ],
     )
 
@@ -332,8 +352,8 @@ async def definir_visibilidade(
         hackathon = await get_hackathon_para_atualizar(db, hackathon_id)
         if hackathon is None:
             hackathon_nao_encontrado()
-        if visivel and not hackathon.nota_final_visivel_equipes:
-            if hackathon.peso_comite_cientifico is None:
+        if visivel:
+            if hackathon.peso_comite_cientifico is None or hackathon.peso_comite_tecnico is None:
                 pesos_nao_configurados()
             consolidado = await _calcular(db, hackathon)
             if consolidado.pendencias:
@@ -366,18 +386,19 @@ async def consultar_nota_final_da_equipe(
     if not hackathon.nota_final_visivel_equipes:
         return oculta
     consolidado = await _calcular(db, hackathon)
-    for trilha in consolidado.trilhas:
-        for pontuado in trilha.projetos:
-            if pontuado.projeto.equipe_id != equipe.id or pontuado.nota_final is None:
-                continue
-            return NotaFinalEquipeResponse(
-                equipe_id=equipe.id,
-                hackathon_id=equipe.hackathon_id,
-                visivel=True,
-                submissao_id=pontuado.projeto.submissao_id,
-                titulo=pontuado.projeto.titulo,
-                composicao=_composicao(
-                    pontuado, hackathon.peso_comite_cientifico, hackathon.peso_comite_tecnico
-                ),
-            )
+    if consolidado.pendencias:
+        return oculta
+    for pontuado in consolidado.projetos:
+        if pontuado.projeto.equipe_id != equipe.id or pontuado.nota_final is None:
+            continue
+        return NotaFinalEquipeResponse(
+            equipe_id=equipe.id,
+            hackathon_id=equipe.hackathon_id,
+            visivel=True,
+            submissao_id=pontuado.projeto.submissao_id,
+            titulo=pontuado.projeto.titulo,
+            composicao=_composicao(
+                pontuado, hackathon.peso_comite_cientifico, hackathon.peso_comite_tecnico
+            ),
+        )
     return oculta

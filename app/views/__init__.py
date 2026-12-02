@@ -8,6 +8,7 @@ from app.views.avaliacao import router_avaliador as avaliacao_avaliador
 from app.views.avaliacao_tecnica import router_admin as avaliacao_tecnica_admin
 from app.views.avaliacao_tecnica import router_avaliador as avaliacao_tecnica_avaliador
 from app.views.cadastro_convite import router as cadastro_convite
+from app.views.chat_mentoria import router as chat_mentoria
 from app.views.comprovantes import router as comprovantes
 from app.views.conteudo import router as conteudo
 from app.views.conteudo import router_publico as conteudo_publico
@@ -54,6 +55,7 @@ router.include_router(autodeclaracao)
 router.include_router(atribuicoes_mentor)
 router.include_router(mentoria)
 router.include_router(feedback_mentoria)
+router.include_router(chat_mentoria)
 router.include_router(painel_mentor)
 router.include_router(usuarios)
 router.include_router(mentores)

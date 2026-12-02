@@ -88,13 +88,11 @@ async def definir_pesos(
     response_model=RankingResponse,
     summary="Ranking por trilha e composição da nota final",
     description=(
-        "RF50, RF51. Organizador (e DEV). Um ranking separado por trilha (o tema da proposta), "
-        "só com os projetos aprovados na homologação. Cada projeto traz a composição: nota "
-        "científica (média oficial homologada), nota técnica, pesos e nota final, com duas "
-        "casas (HALF_UP) arredondada só no fim. Posições sem empate: maior nota final, depois "
-        "maior nota técnica, maior nota científica, quem enviou antes e o id. Projeto sem todas "
-        "as avaliações técnicas fica sem nota final nem posição e gera pendência. Traz só as "
-        "médias de cada comitê: nunca a nota individual nem a identidade de um avaliador."
+        "RF49, RF50, RF51. Organizador (e DEV). A classificação técnica consolidada define "
+        "a trilha dos projetos aprovados na homologação científica. A resposta inclui o tema "
+        "de cada proposta, as notas agregadas e os pesos. Projetos pendentes e não aprovados "
+        "na fase técnica aparecem em listas próprias. As posições são calculadas após a "
+        "consolidação da edição, por nota final, nota técnica, nota científica, data de envio e ID."
     ),
     responses=respostas_de_erro({401: ERRO_401, 403: ERRO_403, 404: "Hackathon não encontrado"}),
 )
