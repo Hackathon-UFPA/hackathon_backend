@@ -1,7 +1,7 @@
 """Popula o banco de DESENVOLVIMENTO com dados de exemplo (organizações, hackathons, equipes...).
 
-Uso (com a API rodando):
-    docker compose exec -T app python - < scripts/popular_banco.py
+Uso (com a API do Compose local e EMAIL_PROVIDER=console):
+    docker compose exec -T -e CARGA_DEMO_LOCAL=1 app python - < scripts/popular_banco.py
 
 Tudo passa pela API, com as mesmas regras do sistema; só a ativação dos mentores vai direto ao
 banco (pela API ela exige o link do e-mail). Os nomes de organizações e pessoas são fictícios.
@@ -12,6 +12,7 @@ Rodar duas vezes não duplica: se a primeira organização de exemplo já existi
 """
 
 import asyncio
+import os
 import random
 import unicodedata
 from datetime import UTC, datetime, timedelta
@@ -19,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from sqlalchemy import text
 
+from app.const.config import settings
 from app.db.db import async_engine
 from app.security.senha import gerar_hash
 
@@ -38,7 +40,7 @@ def slug(texto: str) -> str:
     return "".join(c for c in sem_acento.lower() if c.isalnum() or c == ".")
 
 
-cliente = httpx.Client(base_url=API, timeout=60)
+cliente = httpx.Client(base_url=API, timeout=60, trust_env=False)
 contas: list[tuple[str, str, str]] = []  # (perfil, nome, email)
 
 
@@ -169,15 +171,20 @@ HACKATHONS = [
 
 TEMAS = {
     "Hack Ribeirinho 2026": [
-        ("Saúde nas comunidades", "Teleatendimento, agendamento e acompanhamento de saúde "
-         "em locais de difícil acesso.", [3, 10]),
-        ("Transporte fluvial seguro", "Informação em tempo real sobre embarcações, rotas e "
-         "segurança no rio.", [9, 11]),
+        (
+            "Saúde nas comunidades",
+            "Teleatendimento, agendamento e acompanhamento de saúde em locais de difícil acesso.",
+            [3, 10],
+        ),
+        (
+            "Transporte fluvial seguro",
+            "Informação em tempo real sobre embarcações, rotas e segurança no rio.",
+            [9, 11],
+        ),
         ("Renda e economia local", "Venda e logística da produção ribeirinha.", [1, 8]),
     ],
     "Desafio Açaí Tech": [
-        ("Rastreabilidade do fruto", "Origem e caminho do açaí, da coleta ao consumidor.",
-         [9, 12]),
+        ("Rastreabilidade do fruto", "Origem e caminho do açaí, da coleta ao consumidor.", [9, 12]),
         ("Preço justo", "Transparência de preços para extrativistas e cooperativas.", [1, 10]),
     ],
     "Hackathon Clima e Floresta": [
@@ -210,18 +217,56 @@ APOIADORES = [
 ]
 
 NOMES = [
-    "Ana Clara Souza", "Bruno Farias", "Camila Rocha", "Davi Nogueira", "Eduarda Lima",
-    "Felipe Cardoso", "Gabriela Pinheiro", "Heitor Barros", "Isabela Moura", "João Pedro Alves",
-    "Kauã Ribeiro", "Laura Mendes", "Matheus Costa", "Natália Freitas", "Otávio Brito",
-    "Paula Cristina Dias", "Rafael Guedes", "Sofia Carvalho", "Thiago Lopes", "Vitória Batista",
-    "Yuri Teixeira", "Lívia Araújo", "Gustavo Pimentel", "Manuela Castro", "Pedro Henrique Sá",
-    "Larissa Neves", "Enzo Martins", "Beatriz Fonseca",
+    "Ana Clara Souza",
+    "Bruno Farias",
+    "Camila Rocha",
+    "Davi Nogueira",
+    "Eduarda Lima",
+    "Felipe Cardoso",
+    "Gabriela Pinheiro",
+    "Heitor Barros",
+    "Isabela Moura",
+    "João Pedro Alves",
+    "Kauã Ribeiro",
+    "Laura Mendes",
+    "Matheus Costa",
+    "Natália Freitas",
+    "Otávio Brito",
+    "Paula Cristina Dias",
+    "Rafael Guedes",
+    "Sofia Carvalho",
+    "Thiago Lopes",
+    "Vitória Batista",
+    "Yuri Teixeira",
+    "Lívia Araújo",
+    "Gustavo Pimentel",
+    "Manuela Castro",
+    "Pedro Henrique Sá",
+    "Larissa Neves",
+    "Enzo Martins",
+    "Beatriz Fonseca",
 ]
-INSTITUICOES = ["Faculdade Ribeirinha de Tecnologia", "Universidade do Norte", "Instituto Técnico Amazônico"]
-CURSOS = ["Ciência da Computação", "Sistemas de Informação", "Engenharia de Software", "Design", "Engenharia Ambiental"]
+INSTITUICOES = [
+    "Faculdade Ribeirinha de Tecnologia",
+    "Universidade do Norte",
+    "Instituto Técnico Amazônico",
+]
+CURSOS = [
+    "Ciência da Computação",
+    "Sistemas de Informação",
+    "Engenharia de Software",
+    "Design",
+    "Engenharia Ambiental",
+]
 NOMES_EQUIPES = [
-    "Remo Digital", "Igarapé Code", "Maré Alta", "Canoa Labs", "Vitória-Régia",
-    "Pororoca Dev", "Boto Bytes", "Tucunaré Tech",
+    "Remo Digital",
+    "Igarapé Code",
+    "Maré Alta",
+    "Canoa Labs",
+    "Vitória-Régia",
+    "Pororoca Dev",
+    "Boto Bytes",
+    "Tucunaré Tech",
 ]
 
 
@@ -234,7 +279,9 @@ def ja_populado() -> bool:
 
 
 def criar_organizacao(dados: dict) -> dict:
-    email = f"{slug(dados['responsavel'].split()[0])}.organizador@{slug(dados['nome'].split()[0])}.{DOMINIO}"
+    responsavel = slug(dados["responsavel"].split()[0])
+    organizacao = slug(dados["nome"].split()[0])
+    email = f"{responsavel}.organizador@{organizacao}.{DOMINIO}"
     resposta = api(
         "POST",
         "/auth/cadastro-organizacao",
@@ -250,7 +297,12 @@ def criar_organizacao(dados: dict) -> dict:
         "POST",
         "/admin/usuarios",
         token,
-        json={"nome": dados["comite"], "email": comite_email, "papel": "COMITE_CIENTIFICO", "senha": SENHA},
+        json={
+            "nome": dados["comite"],
+            "email": comite_email,
+            "papel": "COMITE_CIENTIFICO",
+            "senha": SENHA,
+        },
     )
     contas.append(("Comitê Científico", f"{dados['comite']} ({dados['nome']})", comite_email))
     return {"token": token, "dados": dados, "hackathons": []}
@@ -259,44 +311,78 @@ def criar_organizacao(dados: dict) -> dict:
 def datas(cenario: str) -> dict:
     if cenario in ("completo", "inscricoes"):
         return {
-            "inscricoes_inicio": iso(-10), "inscricoes_fim": iso(20), "homologacao_fim": iso(25),
+            "inscricoes_inicio": iso(-10),
+            "inscricoes_fim": iso(20),
+            "homologacao_fim": iso(25),
             "propostas_inicio": iso(-5) if cenario == "completo" else iso(26),
-            "propostas_fim": iso(30), "data_inicio": iso(35), "data_fim": iso(37),
+            "propostas_fim": iso(30),
+            "data_inicio": iso(35),
+            "data_fim": iso(37),
         }
     if cenario == "em_breve":
         return {
-            "inscricoes_inicio": iso(7), "inscricoes_fim": iso(30), "homologacao_fim": iso(33),
-            "propostas_inicio": iso(34), "propostas_fim": iso(45), "data_inicio": iso(50), "data_fim": iso(52),
+            "inscricoes_inicio": iso(7),
+            "inscricoes_fim": iso(30),
+            "homologacao_fim": iso(33),
+            "propostas_inicio": iso(34),
+            "propostas_fim": iso(45),
+            "data_inicio": iso(50),
+            "data_fim": iso(52),
         }
     if cenario == "encerrado":
         return {
-            "inscricoes_inicio": iso(-40), "inscricoes_fim": iso(-3), "homologacao_fim": iso(2),
-            "propostas_inicio": iso(5), "propostas_fim": iso(15), "data_inicio": iso(20), "data_fim": iso(22),
+            "inscricoes_inicio": iso(-40),
+            "inscricoes_fim": iso(-3),
+            "homologacao_fim": iso(2),
+            "propostas_inicio": iso(5),
+            "propostas_fim": iso(15),
+            "data_inicio": iso(20),
+            "data_fim": iso(22),
         }
     if cenario == "finalizado":
         return {
-            "inscricoes_inicio": iso(-300), "inscricoes_fim": iso(-270), "homologacao_fim": iso(-265),
-            "propostas_inicio": iso(-264), "propostas_fim": iso(-250), "data_inicio": iso(-240), "data_fim": iso(-238),
+            "inscricoes_inicio": iso(-300),
+            "inscricoes_fim": iso(-270),
+            "homologacao_fim": iso(-265),
+            "propostas_inicio": iso(-264),
+            "propostas_fim": iso(-250),
+            "data_inicio": iso(-240),
+            "data_fim": iso(-238),
         }
     return {"data_inicio": iso(120), "data_fim": iso(122)}
 
 
 STATUS = {
-    "completo": "INSCRICOES", "inscricoes": "INSCRICOES", "em_breve": "INSCRICOES",
-    "encerrado": "INSCRICOES_ENCERRADAS", "finalizado": "FINALIZADO", "rascunho": "RASCUNHO",
+    "completo": "INSCRICOES",
+    "inscricoes": "INSCRICOES",
+    "em_breve": "INSCRICOES",
+    "encerrado": "INSCRICOES_ENCERRADAS",
+    "finalizado": "FINALIZADO",
+    "rascunho": "RASCUNHO",
 }
 
 
 def publicar_termos(token: str, hid: str, nome: str) -> list[str]:
     ids = []
     for tipo, titulo, texto in [
-        ("REGULAMENTO", f"Regulamento — {nome}", "1. Participação gratuita.\n2. Equipes de 3 a 5 "
-         "pessoas.\n3. As propostas são avaliadas pelo Comitê Científico com a rubrica publicada."),
-        ("TERMO_CONSENTIMENTO", "Termo de consentimento", "Autorizo o uso dos meus dados para a "
-         "organização do evento, conforme a LGPD."),
+        (
+            "REGULAMENTO",
+            f"Regulamento — {nome}",
+            "1. Participação gratuita.\n2. Equipes de 3 a 5 pessoas.\n"
+            "3. As propostas são avaliadas pelo Comitê Científico com a rubrica publicada.",
+        ),
+        (
+            "TERMO_CONSENTIMENTO",
+            "Termo de consentimento",
+            "Autorizo o uso dos meus dados para a organização do evento, conforme a LGPD.",
+        ),
     ]:
-        rascunho = api("POST", f"/admin/hackathons/{hid}/termos", token,
-                       json={"tipo": tipo, "versao": "1.0", "titulo": titulo, "conteudo": texto})
+        rascunho = api(
+            "POST",
+            f"/admin/hackathons/{hid}/termos",
+            token,
+            json={"tipo": tipo, "versao": "1.0", "titulo": titulo, "conteudo": texto},
+        )
         api("POST", f"/admin/hackathons/{hid}/termos/{rascunho['id']}/publicar", token)
         ids.append(rascunho["id"])
     return ids
@@ -305,33 +391,80 @@ def publicar_termos(token: str, hid: str, nome: str) -> list[str]:
 def preparar_hackathon(org: dict, dados: dict, cenario: str) -> dict:
     token = org["token"]
     # Criado sem datas: a rubrica precisa ser publicada antes do início das inscrições
-    h = api("POST", "/admin/hackathons", token, json={
-        **dados, "status": "INSCRICOES", "min_integrantes": 3, "max_integrantes": 5,
-        "exige_autodeclaracao": False,
-    })
+    h = api(
+        "POST",
+        "/admin/hackathons",
+        token,
+        json={
+            **dados,
+            "status": "INSCRICOES",
+            "min_integrantes": 3,
+            "max_integrantes": 5,
+            "exige_autodeclaracao": False,
+        },
+    )
     hid = h["id"]
     info = {"id": hid, "nome": dados["nome"], "cenario": cenario, "temas": [], "termos": []}
     if cenario != "rascunho":
         info["termos"] = publicar_termos(token, hid, dados["nome"])
         for titulo, descricao, ods in TEMAS.get(dados["nome"], []):
-            tema = api("POST", f"/hackathons/{hid}/temas", token,
-                       json={"titulo": titulo, "descricao": descricao, "ods": ods})
+            tema = api(
+                "POST",
+                f"/hackathons/{hid}/temas",
+                token,
+                json={"titulo": titulo, "descricao": descricao, "ods": ods},
+            )
             info["temas"].append(tema["id"])
-        api("PUT", f"/hackathons/{hid}/rubrica", token, json={"criterios": [
-            {"nome": n, "descricao": d, "peso": p, "escala_min": 0, "escala_max": 10} for n, d, p in CRITERIOS
-        ]})
+        api(
+            "PUT",
+            f"/hackathons/{hid}/rubrica",
+            token,
+            json={
+                "criterios": [
+                    {"nome": n, "descricao": d, "peso": p, "escala_min": 0, "escala_max": 10}
+                    for n, d, p in CRITERIOS
+                ]
+            },
+        )
         api("POST", f"/hackathons/{hid}/rubrica/publicar", token)
-        for i, (pergunta, resposta) in enumerate(FAQ):
-            api("POST", f"/admin/hackathons/{hid}/faq", token,
-                json={"pergunta": pergunta, "resposta": resposta, "publicado": True})
+        for pergunta, resposta in FAQ:
+            api(
+                "POST",
+                f"/admin/hackathons/{hid}/faq",
+                token,
+                json={"pergunta": pergunta, "resposta": resposta, "publicado": True},
+            )
         for nome, categoria in APOIADORES:
-            api("POST", f"/admin/hackathons/{hid}/apoiadores", token,
-                json={"nome": nome, "categoria": categoria, "site_url": f"https://{slug(nome.split()[0])}.{DOMINIO}", "publicado": True})
+            api(
+                "POST",
+                f"/admin/hackathons/{hid}/apoiadores",
+                token,
+                json={
+                    "nome": nome,
+                    "categoria": categoria,
+                    "site_url": f"https://{slug(nome.split()[0])}.{DOMINIO}",
+                    "publicado": True,
+                },
+            )
         if cenario in ("completo", "inscricoes", "em_breve"):
-            api("POST", f"/admin/hackathons/{hid}/cronograma", token, json={
-                "nome": "Oficina de ideação", "descricao": "Encontro on-line para formar equipes.",
-                "inicio": iso(2), "fim": iso(2.1), "publicado": True})
-    api("PATCH", f"/admin/hackathons/{hid}", token, json={**datas(cenario), "status": STATUS[cenario]})
+            api(
+                "POST",
+                f"/admin/hackathons/{hid}/cronograma",
+                token,
+                json={
+                    "nome": "Oficina de ideação",
+                    "descricao": "Encontro on-line para formar equipes.",
+                    "inicio": iso(2),
+                    "fim": iso(2.1),
+                    "publicado": True,
+                },
+            )
+    api(
+        "PATCH",
+        f"/admin/hackathons/{hid}",
+        token,
+        json={**datas(cenario), "status": STATUS[cenario]},
+    )
     return info
 
 
@@ -341,41 +474,89 @@ participantes: list[dict] = []
 def criar_participantes(token_gestor: str, quantidade: int) -> None:
     for nome in NOMES[:quantidade]:
         email = f"{slug(nome.replace(' ', '.'))}@{DOMINIO}"
-        api("POST", "/admin/usuarios", token_gestor, json={
-            "nome": nome, "email": email, "papel": "PARTICIPANTE", "senha": SENHA,
-            "instituicao": random.choice(INSTITUICOES), "curso": random.choice(CURSOS),
-            "periodo": random.randint(2, 8),
-        })
+        api(
+            "POST",
+            "/admin/usuarios",
+            token_gestor,
+            json={
+                "nome": nome,
+                "email": email,
+                "papel": "PARTICIPANTE",
+                "senha": SENHA,
+                "instituicao": random.choice(INSTITUICOES),
+                "curso": random.choice(CURSOS),
+                "periodo": random.randint(2, 8),
+            },
+        )
         participantes.append({"nome": nome, "email": email, "token": login(email)})
         contas.append(("Participante", nome, email))
 
 
-def montar_equipe(org: dict, h: dict, nome: str, membros: list[dict], concluir: bool, proposta: bool):
+def montar_equipe(
+    org: dict, h: dict, nome: str, membros: list[dict], concluir: bool, proposta: bool
+):
     lider, *outros = membros
     # Comprovante de cada pessoa neste hackathon, aprovado pela organização
     for p in membros:
-        c = api("POST", "/comprovantes", p["token"], json={
-            "hackathon_id": h["id"], "arquivo_url": f"https://res.cloudinary.com/demo/{slug(p['nome'])}.pdf"})
+        c = api(
+            "POST",
+            "/comprovantes",
+            p["token"],
+            json={
+                "hackathon_id": h["id"],
+                "arquivo_url": f"https://res.cloudinary.com/demo/{slug(p['nome'])}.pdf",
+            },
+        )
         api("POST", f"/admin/comprovantes/{c['id']}/aprovar", org["token"])
-    api("POST", f"/hackathons/{h['id']}/termos/aceites", lider["token"], json={"termos_ids": h["termos"]})
-    equipe = api("POST", "/equipes", lider["token"], json={
-        "hackathon_id": h["id"], "nome": nome, "categoria": "ESTUDANTES", "tipo_lider": "ESTUDANTE",
-        "integrantes": [{"nome": p["nome"], "email": p["email"], "tipo_integrante": "ESTUDANTE"} for p in outros],
-    })
+    api(
+        "POST",
+        f"/hackathons/{h['id']}/termos/aceites",
+        lider["token"],
+        json={"termos_ids": h["termos"]},
+    )
+    equipe = api(
+        "POST",
+        "/equipes",
+        lider["token"],
+        json={
+            "hackathon_id": h["id"],
+            "nome": nome,
+            "categoria": "ESTUDANTES",
+            "tipo_lider": "ESTUDANTE",
+            "integrantes": [
+                {"nome": p["nome"], "email": p["email"], "tipo_integrante": "ESTUDANTE"}
+                for p in outros
+            ],
+        },
+    )
     for p in outros if concluir else outros[:-1]:  # em formação: um convite fica sem resposta
-        convite = next(c for c in api("GET", "/convites/meus", p["token"]) if c["equipe_id"] == equipe["id"])
-        api("POST", f"/convites/{convite['id']}/aceitar", p["token"], json={"termos_ids": h["termos"]})
+        convite = next(
+            c for c in api("GET", "/convites/meus", p["token"]) if c["equipe_id"] == equipe["id"]
+        )
+        api(
+            "POST",
+            f"/convites/{convite['id']}/aceitar",
+            p["token"],
+            json={"termos_ids": h["termos"]},
+        )
     if not concluir:
         return
     api("POST", f"/equipes/{equipe['id']}/inscricao/concluir", lider["token"])
     if proposta:
         tema = random.choice(h["temas"])
-        api("POST", f"/equipes/{equipe['id']}/proposta/rascunho", lider["token"], json={
-            "tema_id": tema, "titulo": f"{nome}: solução para o desafio",
-            "descricao": "Aplicativo leve, que funciona sem internet e sincroniza quando há sinal, "
-            "pensado para o dia a dia das comunidades.",
-            "ods": [9, 11], "bases_dados": "IBGE e dados abertos estaduais",
-        })
+        api(
+            "POST",
+            f"/equipes/{equipe['id']}/proposta/rascunho",
+            lider["token"],
+            json={
+                "tema_id": tema,
+                "titulo": f"{nome}: solução para o desafio",
+                "descricao": "Aplicativo leve, que funciona sem internet e sincroniza "
+                "quando há sinal, pensado para o dia a dia das comunidades.",
+                "ods": [9, 11],
+                "bases_dados": "IBGE e dados abertos estaduais",
+            },
+        )
         api("POST", f"/equipes/{equipe['id']}/proposta/enviar", lider["token"])
 
 
@@ -395,6 +576,12 @@ async def ativar_mentores(emails: list[str]) -> None:
 
 
 def main() -> None:
+    if (
+        os.getenv("CARGA_DEMO_LOCAL") != "1"
+        or settings.POSTGRES_HOST not in {"db", "localhost", "127.0.0.1", "::1"}
+        or settings.EMAIL_PROVIDER != "console"
+    ):
+        raise SystemExit("Use somente o Compose local com CARGA_DEMO_LOCAL=1 e e-mail console.")
     if ja_populado():
         raise SystemExit("O banco já tem os dados de exemplo (Hack Ribeirinho 2026). Nada feito.")
 
@@ -412,9 +599,19 @@ def main() -> None:
             continue
         nome, empresa, area = org["dados"]["mentor"]
         email = f"{slug(nome.split()[0])}.mentor@{DOMINIO}"
-        api("POST", "/admin/mentores", org["token"], json={
-            "nome": nome, "email": email, "empresa_parceira": empresa, "area_atuacao": area,
-            "max_equipes": 3, "hackathon_id": org["hackathons"][0]["id"]})
+        api(
+            "POST",
+            "/admin/mentores",
+            org["token"],
+            json={
+                "nome": nome,
+                "email": email,
+                "empresa_parceira": empresa,
+                "area_atuacao": area,
+                "max_equipes": 3,
+                "hackathon_id": org["hackathons"][0]["id"],
+            },
+        )
         emails_mentores.append(email)
         contas.append(("Mentor", f"{nome} ({org['dados']['nome']})", email))
     asyncio.run(ativar_mentores(emails_mentores))
@@ -436,8 +633,15 @@ def main() -> None:
     montar_equipe(orgs[1], acai, NOMES_EQUIPES[6], pegar(3), concluir=False, proposta=False)
     # Quem sobrou fica sem equipe, com comprovante pendente no Desafio Açaí Tech
     for p in fila:
-        api("POST", "/comprovantes", p["token"], json={
-            "hackathon_id": acai["id"], "arquivo_url": f"https://res.cloudinary.com/demo/{slug(p['nome'])}.pdf"})
+        api(
+            "POST",
+            "/comprovantes",
+            p["token"],
+            json={
+                "hackathon_id": acai["id"],
+                "arquivo_url": f"https://res.cloudinary.com/demo/{slug(p['nome'])}.pdf",
+            },
+        )
 
     linhas = [f"Senha de todas as contas: {SENHA}", ""]
     linhas += [f"{perfil:<18} {nome:<55} {email}" for perfil, nome, email in contas]
@@ -447,4 +651,5 @@ def main() -> None:
     print("\n".join(linhas))
 
 
-main()
+if __name__ == "__main__":
+    main()

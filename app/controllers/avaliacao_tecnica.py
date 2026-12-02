@@ -7,13 +7,17 @@ from app.models import AvaliacaoTecnica, NotaCriterioAvaliacaoTecnica
 
 
 async def get_minha_avaliacao_tecnica(
-    db: AsyncSession, submissao_id: UUID, avaliador_id: UUID
+    db: AsyncSession, designacao_id: UUID
 ) -> AvaliacaoTecnica | None:
     consulta = select(AvaliacaoTecnica).where(
-        AvaliacaoTecnica.submissao_id == submissao_id,
-        AvaliacaoTecnica.avaliador_id == avaliador_id,
+        AvaliacaoTecnica.designacao_id == designacao_id,
     )
     return (await db.exec(consulta)).first()
+
+
+async def existe_avaliacao_tecnica(db: AsyncSession, hackathon_id: UUID) -> bool:
+    consulta = select(AvaliacaoTecnica.id).where(AvaliacaoTecnica.hackathon_id == hackathon_id)
+    return (await db.exec(consulta.limit(1))).first() is not None
 
 
 async def projetos_com_avaliacao_tecnica(db: AsyncSession, submissao_ids: list[UUID]) -> set[UUID]:

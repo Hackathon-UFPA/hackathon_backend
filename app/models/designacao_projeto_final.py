@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import ForeignKeyConstraint, Text
+from sqlalchemy import ForeignKeyConstraint, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.db.defaults import AGORA_UTC
@@ -20,6 +20,14 @@ class DesignacaoProjetoFinal(SQLModel, table=True):
             ["submissoes.id", "submissoes.equipe_id", "submissoes.hackathon_id"],
             name="fk_designacoes_projeto_final_submissao_equipe_edicao",
         ),
+        UniqueConstraint(
+            "id",
+            "submissao_id",
+            "equipe_id",
+            "hackathon_id",
+            "avaliador_id",
+            name="uq_designacoes_projeto_final_identidade",
+        ),
     )
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
@@ -33,6 +41,10 @@ class DesignacaoProjetoFinal(SQLModel, table=True):
     )
     removida_em: datetime | None = Field(default=None)
     removida_por: UUID | None = Field(default=None, foreign_key="usuarios.id")
+    motivo_substituicao: str | None = Field(default=None, sa_type=Text)
+    substitui_designacao_id: UUID | None = Field(
+        default=None, foreign_key="designacoes_projeto_final.id", unique=True
+    )
 
 
 class ConflitoProjetoFinal(SQLModel, table=True):

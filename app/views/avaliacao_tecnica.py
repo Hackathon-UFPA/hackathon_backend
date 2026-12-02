@@ -16,6 +16,7 @@ from app.schemas.designacao_projeto_final import (
     ProjetoFinalDesignadoAdminResponse,
     ProjetoFinalParaAvaliacaoResponse,
     RedistribuicaoProjetoFinalCreate,
+    SubstituicaoAvaliadorTecnicoCreate,
 )
 from app.security.dependencias import exigir_papeis
 from app.security.organizacao import gestor_da_proposta, gestor_do_hackathon
@@ -31,6 +32,7 @@ from app.services.designacao_projeto_final import (
     listar_meus_projetos,
     redistribuir,
     registrar_conflito,
+    substituir_avaliador,
 )
 from app.utils.openapi import respostas_de_erro
 from app.views.mentoria import RelatorioPDF, resposta_relatorio_pdf
@@ -53,14 +55,15 @@ AVALIADOR_TECNICO = exigir_papeis(PapelUsuario.COMITE_TECNICO)
     description=(
         "Organizador (e DEV). Define de 2 a 3 avaliadores do Comitê Técnico por projeto final "
         "(Q07). Sem valor padrão: enquanto não for configurado, distribuir responde 409. "
-        "Alterar vale só para as próximas distribuições e não mexe nas designações já feitas."
+        "Aceita null para limpar a configuração. Depois que existe uma avaliação técnica, "
+        "inclusive rascunho, só permite repetir o valor persistido."
     ),
     responses=respostas_de_erro(
         {
             401: ERRO_401,
             403: ERRO_403,
             404: "Hackathon não encontrado",
-            409: ERRO_ENCERRADO,
+            409: f"{ERRO_ENCERRADO}, ou quantidade travada após avaliação iniciada",
             422: "Valor fora de 2 a 3",
         }
     ),
@@ -139,6 +142,35 @@ async def redistribuir_projeto_final(
     return await redistribuir(db, organizador, submissao_id, dados.avaliador_ids)
 
 
+@router_admin.post(
+    "/admin/projetos-finais/{submissao_id}/designacoes/{designacao_id}/substituir",
+    response_model=ProjetoFinalDesignadoAdminResponse,
+    summary="Substituir avaliador técnico inelegível",
+    description=(
+        "Organizador da edição ou DEV. Troca uma designação vigente que perdeu a "
+        "elegibilidade. Preserva a designação e seu rascunho no histórico. "
+        "Avaliação definitiva exige regularização administrativa."
+    ),
+    responses=respostas_de_erro(
+        {
+            401: ERRO_401,
+            403: ERRO_403,
+            404: "Projeto final ou designação vigente não encontrada",
+            409: "Substituição recusada pelas regras de elegibilidade ou encerramento",
+            422: "Dados inválidos",
+        }
+    ),
+)
+async def substituir_avaliador_tecnico(
+    submissao_id: UUID,
+    designacao_id: UUID,
+    dados: SubstituicaoAvaliadorTecnicoCreate,
+    db: AsyncSession = Depends(get_session),
+    organizador: Usuario = Depends(ORGANIZADOR_DO_PROJETO),
+):
+    return await substituir_avaliador(db, organizador, submissao_id, designacao_id, dados)
+
+
 @router_admin.get(
     "/admin/hackathons/{hackathon_id}/avaliacao-tecnica/designacoes",
     response_model=list[ProjetoFinalDesignadoAdminResponse],
@@ -172,7 +204,8 @@ async def listar_designacoes_projetos_finais(
     description=(
         "RN13. Organizador (e DEV). Impede o avaliador do Comitê Técnico de ser designado ao "
         "projeto da equipe. Integrantes e mentores da equipe já são bloqueados sem registro. "
-        "Se o avaliador já estiver designado ao projeto, responde 409: redistribua antes."
+        "Antes de iniciar as avaliações do projeto, redistribua se o avaliador estiver designado. "
+        "Depois do início, é possível registrar um conflito superveniente na designação vigente."
     ),
     responses=respostas_de_erro(
         {

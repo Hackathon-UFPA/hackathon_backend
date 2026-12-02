@@ -10,7 +10,7 @@ from app.schemas.mentoria import ArtefatosSubmissaoFinalResponse
 class ConfiguracaoAvaliacaoTecnicaUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    avaliadores_por_projeto_final: int = Field(ge=2, le=3, examples=[3])
+    avaliadores_por_projeto_final: int | None = Field(ge=2, le=3, examples=[3])
 
 
 class ConfiguracaoAvaliacaoTecnicaResponse(BaseModel):
@@ -28,6 +28,13 @@ class RedistribuicaoProjetoFinalCreate(BaseModel):
     )
 
 
+class SubstituicaoAvaliadorTecnicoCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    substituto_id: UUID
+    motivo: str = Field(min_length=1, max_length=2000)
+
+
 class DistribuicaoProjetosFinaisResponse(BaseModel):
     hackathon_id: UUID
     avaliadores_por_projeto_final: int
@@ -38,6 +45,7 @@ class DistribuicaoProjetosFinaisResponse(BaseModel):
 
 class AvaliadorTecnicoDesignadoResponse(BaseModel):
     id: UUID
+    designacao_id: UUID
     nome: str | None = None
     email: str
     atribuido_em: datetime | None = None

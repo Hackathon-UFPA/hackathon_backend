@@ -6,9 +6,10 @@ RF47, RF48, RN11, RN13 e Q07 (2 a 3 avaliadores por projeto). Todas as rotas exi
 
 | Rota | Quem acessa | O que faz |
 |------|-------------|-----------|
-| `PATCH /admin/hackathons/{id}/avaliacao-tecnica/configuracao` | Organizador (e DEV) | Define `avaliadores_por_projeto_final` (2 ou 3) |
+| `PATCH /admin/hackathons/{id}/avaliacao-tecnica/configuracao` | Organizador (e DEV) | Define `avaliadores_por_projeto_final` (2, 3 ou `null`) antes de iniciar a avaliação |
 | `POST /admin/hackathons/{id}/avaliacao-tecnica/distribuir` | Organizador (e DEV) | Distribui os projetos finais entre o Comitê Técnico |
 | `PUT /admin/projetos-finais/{submissao_id}/avaliadores` | Organizador (e DEV) | Redistribui um projeto: troca os avaliadores pela lista `avaliador_ids` |
+| `POST /admin/projetos-finais/{submissao_id}/designacoes/{designacao_id}/substituir` | Organizador (e DEV) | Substitui uma designação vigente inelegível sem avaliação definitiva |
 | `GET /admin/hackathons/{id}/avaliacao-tecnica/designacoes` | Organizador (e DEV) | Cada projeto final com os avaliadores vigentes |
 | `POST /admin/hackathons/{id}/avaliacao-tecnica/conflitos` | Organizador (e DEV) | Registra conflito de interesse avaliador × equipe (`motivo` obrigatório) |
 | `GET /admin/hackathons/{id}/avaliacao-tecnica/conflitos` | Organizador (e DEV) | Conflitos declarados no hackathon |
@@ -30,7 +31,9 @@ uma submissão validada. Sem envio válido, `pronto_para_avaliacao` fica `false`
 o download conferem a designação vigente, a elegibilidade atual e os impedimentos RN13.
 Consulte [Submissão final](submissao-final.md).
 
-**Quantidade.** `hackathon.avaliadores_por_projeto_final` tem `CHECK` entre 2 e 3 e não tem valor padrão (409 enquanto `NULL`). Alterar vale só para as próximas distribuições.
+**Quantidade.** `hackathon.avaliadores_por_projeto_final` aceita 2, 3 ou `null`. Configure e
+complete a distribuição antes de começar a avaliação. Depois do primeiro rascunho ou envio
+definitivo da edição, a configuração fica travada.
 
 **Quem é elegível.** `papel = COMITE_TECNICO`, `ativo = true`, `situacao_conta = ATIVA` e mesma organização do hackathon. Comitê Científico não entra.
 
@@ -39,7 +42,9 @@ Consulte [Submissão final](submissao-final.md).
 - quem é ou foi mentor dela (`atribuicoes_mentor`, inclusive atribuições encerradas);
 - quem tem conflito declarado pelo Organizador (`conflitos_projeto_final`).
 
-Registrar um conflito para quem já está designado ao projeto responde 409: redistribua antes. Conflito repetido também responde 409. Conflitos não são apagados.
+Antes de o projeto ter avaliação iniciada, redistribua para registrar um conflito de um
+avaliador com designação vigente. Depois que a avaliação começa, o Organizador pode registrar
+o conflito superveniente e solicitar a substituição excepcional. Conflito repetido responde 409.
 
 **Distribuição.** Completa cada projeto até N avaliadores, priorizando quem tem menos
 designações elegíveis no hackathon (desempate pelo id). A distribuição revalida as designações
@@ -49,7 +54,8 @@ travada (`SELECT ... FOR UPDATE`) durante a operação.
 
 **Redistribuição e auditoria.** O `PUT` recebe exatamente N ids distintos (422 caso contrário), todos elegíveis (409) e sem conflito com a equipe (409, com os ids no `detail`). Quem continua mantém a designação original. **Nada é apagado:** quem sai fica em `designacoes_projeto_final` com `removida_em` e `removida_por`. O índice parcial `uq_designacoes_projeto_final_vigente` impede duas designações vigentes iguais.
 
-**Bloqueios.** Hackathon `FINALIZADO` ou `CANCELADO` bloqueia configurar, distribuir, redistribuir e registrar conflito (409).
+**Bloqueios.** Hackathon `FINALIZADO` ou `CANCELADO` bloqueia a configuração específica,
+a distribuição, a redistribuição, a substituição excepcional e o registro de conflito (409).
 
 **Avaliação iniciada (BE-S6-10).** Um projeto com qualquer avaliação técnica registrada,
 inclusive rascunho, fica de fora da distribuição e não pode ser redistribuído (409). A consulta
@@ -115,8 +121,8 @@ revelar projetos alheios. Outros perfis recebem 403. A designação é conferida
 trava, então uma redistribuição concorrente tira o acesso antes de gravar.
 
 **Pré-condições (409).** O projeto precisa de submissão final válida (BE-S6-07), a edição
-precisa ter a rubrica `PROJETO_FINAL` publicada (a rubrica `PROPOSTA` não serve) e o hackathon
-não pode estar `FINALIZADO` ou `CANCELADO`.
+precisa ter a rubrica `PROJETO_FINAL` publicada e a quantidade de avaliadores configurada.
+Salvar ou enviar exige uma edição em andamento.
 
 Exemplo de corpo para salvar rascunho ou enviar:
 
@@ -143,7 +149,7 @@ Exemplo de corpo para salvar rascunho ou enviar:
   científica (normalização 0 a 10, pesos percentuais, `ROUND_HALF_UP` em duas casas; ver
   [avaliacao.md](avaliacao.md#nota-ponderada)). Fica nula no rascunho.
 - **Imutabilidade.** Enviada, qualquer nova gravação responde 409. No banco, triggers impedem
-  alterar a avaliação enviada e incluir, alterar ou remover suas notas.
+  alterar ou apagar a avaliação enviada e incluir, alterar ou remover suas notas.
 - **Sigilo.** Não existe rota para ler a avaliação de outro avaliador. As avaliações enviadas
   alimentam o ranking da BE-S6-11; a divulgação fica para a BE-S6-12.
 - **Pesos da nota final.** A primeira avaliação técnica salva, mesmo rascunho, trava os pesos da
@@ -151,13 +157,61 @@ Exemplo de corpo para salvar rascunho ou enviar:
 - **Concorrência.** Salvar e enviar travam a linha do hackathon (a mesma trava da distribuição e
   da redistribuição). Dois envios simultâneos resultam em um sucesso e um 409.
 
-**Pendências a confirmar com o Squad 1:**
+## Correções complementares da revisão do PR #42
 
-- a classificação é escolhida por cada avaliador; o ranking (BE-S6-11) usa, provisoriamente, a
-  maioria absoluta dos avaliadores do projeto, e empate fica pendente
-  (ver [nota-final.md](nota-final.md#integração-com-a-be-s6-10));
-- a escala 0 a 10 e o arredondamento repetem a hipótese da avaliação científica;
-- os critérios mínimos da rubrica `PROJETO_FINAL` continuam os provisórios da RN10.
+- **Lint.** Os scripts de demonstração foram formatados para respeitar o limite de 100
+  caracteres. O laço do FAQ passou a iterar diretamente sobre as perguntas e respostas.
+- **Quantidade de avaliadores.** O endpoint específico e o PATCH da edição usam a mesma
+  validação sob a trava da edição. Qualquer avaliação técnica, inclusive rascunho, faz uma
+  mudança de quantidade retornar 409. O bloqueio inclui transições de e para `null`.
+  Repetir o valor persistido permite editar os demais campos no PATCH da edição.
+- **Substituição excepcional.** A listagem administrativa expõe o `designacao_id`. Envie
+  `substituto_id` e `motivo` à rota de substituição. Ela confere a perda de elegibilidade por
+  conta, organização, papel ou RN13 e revalida o substituto, inclusive quanto a conflito e
+  duplicidade. Na mesma transação, a rota registra autor, motivo e data na designação removida,
+  cria uma nova designação vinculada à anterior e volta a exigir a liberação da nota final.
+  A avaliação da designação removida permanece no histórico.
+- **Integridade no PostgreSQL.** A migration complementar
+  [V202612021100](../migrations/V202612021100__integridade_avaliacoes_tecnicas.sql) mantém
+  o checksum da anterior porque a aplicação em ambiente compartilhado não pôde ser confirmada.
+  A migração associa cada avaliação à designação vigente na última gravação e exige
+  regularização se o vínculo for ambíguo, estiver ausente, ou se houver dados incompatíveis.
+  O banco exige data, parecer com texto, classificação e nota final de 0 a 10 para o envio.
+  Confere também a fase, a edição e a publicação da rubrica, a origem, a escala e a
+  unicidade de cada critério e a presença de todas as notas no envio. Uma avaliação
+  enviada bloqueia exclusões ordinárias, inclusive tentativas de apagar seus dados
+  em cascata. A limpeza das fixtures roda no banco de testes, em transação isolada.
+- **Demonstração.** Os scripts não fazem parte da imagem de produção nem são chamados pelo
+  deploy. Execute os scripts Python manualmente no Compose local com
+  `CARGA_DEMO_LOCAL=1` e `EMAIL_PROVIDER=console`. Rode primeiro `popular_banco.py`, depois
+  `popular_resultado_maratona.py`. Como alternativa, o arquivo
+  [dados_exemplo.sql](../scripts/dados_exemplo.sql) carrega os dados num banco descartável
+  com sufixo `_demo`. As contas privilegiadas de demonstração usam credenciais fictícias.
+- **Ranking.** A avaliação é identificada pela designação. Uma nova atribuição ao mesmo
+  usuário exige uma avaliação nova. A classificação provisória e a liberação da nota
+  final dependem de avaliações válidas de todas as vagas vigentes.
+
+## Decisões de negócio pendentes
+
+- A substituição de avaliador inelegível com avaliação definitiva retorna 409. A edição
+  precisa de regularização administrativa com regra aprovada para tratar esse histórico.
+  Quando houver homologação definitiva do ranking, a substituição deverá consultar esse
+  estado sob a mesma trava da edição.
+- **Q07.** A regra definitiva de classificação do projeto ainda depende do Squad 1. O
+  ranking usa provisoriamente a maioria absoluta e mantém pendente a divergência sem
+  maioria. Consulte [Nota final](nota-final.md#integração-com-a-be-s6-10).
+- **Q23.** Os pesos e a composição da nota final ainda dependem de confirmação.
+- O Squad 1 também precisa confirmar a escala de 0 a 10, o arredondamento e os critérios
+  mínimos da rubrica `PROJETO_FINAL` (RN10).
+
+## Integração futura com a BE-S6-08
+
+A `main` contém a submissão final da BE-S6-07 e o versionamento da proposta científica.
+A BE-S6-08 deve expor a identidade imutável da versão da submissão final que reúne
+repositório e relatório. Ao criar uma avaliação, grave essa identidade junto da designação
+sob a trava da edição. A consulta e o envio devem usar os artefatos dessa versão, inclusive
+quando já houver uma versão posterior. O tratamento das avaliações existentes também
+deverá ser definido na BE-S6-08 com base na versão comprovadamente avaliada.
 
 ---
 

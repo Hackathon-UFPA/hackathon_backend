@@ -22,10 +22,19 @@ RF49 a RF51, RN20, RN21, RN26, Q07 e Q23. Todas as rotas exigem token e conta at
 
 A BE-S6-10 ([avaliação técnica](avaliacao-tecnica.md#avaliação-técnica-pela-rubrica--be-s6-10)) alimenta o ranking pelo [controller da nota final](../app/controllers/nota_final.py):
 
-- `listar_notas_tecnicas` usa as designações vigentes e elegíveis da BE-S6-09 (sem impedimento RN13) e uma nota por designado, só de avaliação `ENVIADA`. Rascunhos e avaliações de designações removidas ou inelegíveis ficam de fora.
-- Enquanto a distribuição não preencher as vagas (`avaliadores_por_projeto_final`), o número de designados considerado é o de vagas, e o projeto fica em `AVALIACAO_TECNICA_PENDENTE`.
+- `listar_notas_tecnicas` conta uma nota por designação vigente e elegível, com submissão final válida e avaliação `ENVIADA` vinculada ao identificador da designação. Rascunhos e avaliações de designações removidas ou inelegíveis ficam de fora.
+- Cada designação vigente ocupa uma vaga, inclusive quando perde a elegibilidade. O mínimo esperado é a quantidade configurada em `avaliadores_por_projeto_final`. Uma vaga sem avaliação válida mantém o projeto em `AVALIACAO_TECNICA_PENDENTE`.
 - **Classificação consolidada (provisória, Q07):** com todas as avaliações enviadas, vence a classificação escolhida pela maioria absoluta dos avaliadores. Empate ou divergência sem maioria fica em `CLASSIFICACAO_TECNICA_PENDENTE`.
 - `existe_avaliacao_iniciada` considera também avaliações técnicas, inclusive rascunhos. A avaliação técnica trava a mesma linha da edição que protege a atualização dos pesos.
+
+## Correções complementares da revisão do PR #42
+
+A substituição excepcional troca uma designação por outra. A avaliação histórica permanece
+ligada à designação original, mesmo se a mesma pessoa voltar ao projeto. A avaliação do
+substituto é nova e as avaliações válidas dos demais avaliadores seguem no cálculo.
+A substituição exige nova liberação da nota final. Enquanto houver vagas sem avaliação
+válida ou classificação pendente, a edição não pode divulgar as notas às equipes.
+Q07 e Q23 seguem em aberto. Consulte [Avaliação técnica](avaliacao-tecnica.md#correções-complementares-da-revisão-do-pr-42).
 
 ## Quem entra e de onde vem cada nota
 
@@ -131,7 +140,9 @@ Isolamento entre organizações: as rotas do Organizador usam `gestor_do_hackath
 
 ## Fora do escopo
 
-- **Retrato imutável do ranking.** O ranking é calculado na hora. Os insumos são estáveis (nota científica homologada, pesos travados, avaliações técnicas que a BE-S6-10 deverá bloquear depois de concluídas), mas não há `homologacao` própria da nota final. Se o grupo quiser uma divulgação oficial do ranking, o caminho é gravar um retrato como a RF31 faz.
+- **Retrato imutável do ranking.** O ranking é calculado na hora com a nota científica
+  homologada, pesos travados e avaliações técnicas enviadas e elegíveis no momento da
+  consulta. A homologação definitiva da nota final depende de registrar um retrato do ranking.
 - **Divulgação pública.** Não há rota pública do ranking.
 - **Notificação.** Nada é notificado: por decisão de 05/11, o chat só notifica dentro da plataforma e esta tarefa não tem produtor de notificação.
 

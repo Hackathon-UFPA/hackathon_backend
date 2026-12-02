@@ -31,6 +31,7 @@ from app.exceptions.projeto_final import (
     avaliacao_tecnica_nao_encontrada,
     projeto_final_nao_encontrado,
     projeto_sem_submissao_final,
+    quantidade_tecnica_nao_configurada,
     rubrica_tecnica_indisponivel,
 )
 from app.models import AvaliacaoTecnica, CriterioRubrica, NotaCriterioAvaliacaoTecnica, Usuario
@@ -87,9 +88,11 @@ async def consultar(
     db: AsyncSession, avaliador: Usuario, submissao_id: UUID
 ) -> AvaliacaoTecnicaResponse:
     """Só a própria avaliação; projeto não designado responde 404, sem revelar que existe."""
-    if await get_projeto_designado(db, submissao_id, avaliador.id) is None:
+    designado = await get_projeto_designado(db, submissao_id, avaliador.id)
+    if designado is None:
         projeto_final_nao_encontrado()
-    avaliacao = await get_minha_avaliacao_tecnica(db, submissao_id, avaliador.id)
+    _, _, designacao_id = designado
+    avaliacao = await get_minha_avaliacao_tecnica(db, designacao_id)
     if avaliacao is None:
         avaliacao_tecnica_nao_encontrada()
     return await _resposta(db, avaliacao)
@@ -118,13 +121,15 @@ async def salvar(
         designado = await get_projeto_designado(db, submissao_id, avaliador.id)
         if designado is None:
             projeto_final_nao_encontrado()
-        projeto, submissao_final = designado
+        projeto, submissao_final, designacao_id = designado
         if submissao_final is None:
             projeto_sem_submissao_final()
 
-        avaliacao = await get_minha_avaliacao_tecnica(db, submissao_id, avaliador.id)
+        avaliacao = await get_minha_avaliacao_tecnica(db, designacao_id)
         if avaliacao is not None and avaliacao.status == StatusAvaliacao.ENVIADA:
             avaliacao_tecnica_enviada()
+        if hackathon.avaliadores_por_projeto_final is None:
+            quantidade_tecnica_nao_configurada()
         rubrica = await get_rubrica_do_hackathon(
             db, projeto.hackathon_id, FaseRubrica.PROJETO_FINAL
         )
@@ -151,6 +156,7 @@ async def salvar(
         agora = datetime.now(UTC)
         if avaliacao is None:
             avaliacao = AvaliacaoTecnica(
+                designacao_id=designacao_id,
                 submissao_id=projeto.id,
                 equipe_id=projeto.equipe_id,
                 hackathon_id=projeto.hackathon_id,

@@ -5,12 +5,26 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
+from sqlalchemy import and_
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import ClassificacaoProjetoFinal, StatusAvaliacao
-from app.controllers.designacao_projeto_final import listar_designacoes_elegiveis_do_hackathon
-from app.models import Avaliacao, AvaliacaoTecnica, Hackathon, ResultadoProposta, Submissao
+from app.controllers.avaliacao_tecnica import existe_avaliacao_tecnica
+from app.controllers.designacao_projeto_final import (
+    condicoes_elegibilidade_da_designacao,
+    consulta_designacoes_vigentes,
+)
+from app.controllers.mentoria import submissao_final_habilitada_para_avaliacao
+from app.models import (
+    Avaliacao,
+    AvaliacaoTecnica,
+    DesignacaoProjetoFinal,
+    Hackathon,
+    ResultadoProposta,
+    Submissao,
+    SubmissaoFinal,
+)
 
 
 @dataclass(frozen=True)
@@ -99,39 +113,51 @@ def consolidar_classificacao(
 async def listar_notas_tecnicas(db: AsyncSession, hackathon_id: UUID) -> dict[UUID, NotasTecnicas]:
     """Resultados do Comitê Técnico da edição, por `submissao_id` (BE-S6-10).
 
-    Conta só as designações vigentes e elegíveis (sem RN13) e usa uma nota por designado, de
-    avaliação ENVIADA. Rascunhos e avaliações de designações removidas ou inelegíveis ficam de
-    fora. Enquanto a distribuição não preencher as vagas configuradas, `designados` é o número
-    de vagas, e o projeto continua pendente. A classificação só é consolidada com todas as
-    avaliações concluídas."""
-    designacoes = await listar_designacoes_elegiveis_do_hackathon(db, hackathon_id)
-    if not designacoes:
-        return {}
-    hackathon = await db.get(Hackathon, hackathon_id)
-    vagas = (hackathon.avaliadores_por_projeto_final if hackathon else None) or 0
-    avaliadores: dict[UUID, set[UUID]] = defaultdict(set)
-    for submissao_id, avaliador_id in designacoes:
-        avaliadores[submissao_id].add(avaliador_id)
-
-    consulta = select(
-        AvaliacaoTecnica.submissao_id,
-        AvaliacaoTecnica.avaliador_id,
-        AvaliacaoTecnica.nota_final,
-        AvaliacaoTecnica.classificacao,
-    ).where(
-        AvaliacaoTecnica.hackathon_id == hackathon_id,
-        AvaliacaoTecnica.status == StatusAvaliacao.ENVIADA,
-        col(AvaliacaoTecnica.submissao_id).in_(list(avaliadores)),
+    Cada designação vigente ocupa uma vaga, mesmo se inelegível. Só entra a nota ENVIADA
+    daquela designação enquanto elegível. A classificação exige todas as avaliações
+    esperadas, incluindo as vagas ainda sem designação."""
+    designacao = DesignacaoProjetoFinal
+    submissao_valida = (
+        select(SubmissaoFinal.entrega_id)
+        .where(
+            SubmissaoFinal.submissao_id == designacao.submissao_id,
+            submissao_final_habilitada_para_avaliacao(),
+        )
+        .correlate(designacao)
+        .exists()
     )
+    consulta = consulta_designacoes_vigentes(
+        select(
+            designacao.submissao_id,
+            Hackathon.avaliadores_por_projeto_final,
+            AvaliacaoTecnica.nota_final,
+            AvaliacaoTecnica.classificacao,
+        ),
+        hackathon_id,
+    ).outerjoin(
+        AvaliacaoTecnica,
+        and_(
+            col(AvaliacaoTecnica.designacao_id) == col(designacao.id),
+            AvaliacaoTecnica.status == StatusAvaliacao.ENVIADA,
+            submissao_valida,
+            *condicoes_elegibilidade_da_designacao(),
+        ),
+    )
+    designados: Counter[UUID] = Counter()
+    vagas: dict[UUID, int] = {}
     enviadas: dict[UUID, list[tuple[Decimal, ClassificacaoProjetoFinal]]] = defaultdict(list)
-    for submissao_id, avaliador_id, nota, classificacao in (await db.exec(consulta)).all():
-        if avaliador_id in avaliadores[submissao_id] and nota is not None:
+    for submissao_id, quantidade, nota, classificacao in (await db.exec(consulta)).all():
+        if quantidade is None:
+            continue
+        designados[submissao_id] += 1
+        vagas[submissao_id] = quantidade
+        if nota is not None and classificacao is not None:
             enviadas[submissao_id].append((nota, classificacao))
 
     resultado: dict[UUID, NotasTecnicas] = {}
-    for submissao_id, designados in avaliadores.items():
+    for submissao_id, quantidade_designada in designados.items():
         avaliacoes = enviadas.get(submissao_id, [])
-        total = max(len(designados), vagas)
+        total = max(quantidade_designada, vagas[submissao_id])
         completa = total > 0 and len(avaliacoes) == total
         resultado[submissao_id] = NotasTecnicas(
             designados=total,
@@ -154,5 +180,4 @@ async def existe_avaliacao_iniciada(db: AsyncSession, hackathon_id: UUID) -> boo
     )
     if (await db.exec(cientifica)).first() is not None:
         return True
-    tecnica = select(AvaliacaoTecnica.id).where(AvaliacaoTecnica.hackathon_id == hackathon_id)
-    return (await db.exec(tecnica.limit(1))).first() is not None
+    return await existe_avaliacao_tecnica(db, hackathon_id)

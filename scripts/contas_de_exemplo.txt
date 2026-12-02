@@ -1,4 +1,5 @@
-Senha de todas as contas: Exemplo2026
+Contas fictícias de demonstração, inclusive perfis privilegiados. Uso exclusivo em ambiente local.
+Senha de todas as contas de demonstração: Exemplo2026
 
 Organizador        Marina Tavares (Faculdade Ribeirinha de Tecnologia)     marina.organizador@faculdade.exemplo.com.br
 Comitê Científico  Prof. Ricardo Amaral (Faculdade Ribeirinha de Tecnologia) comite@faculdade.exemplo.com.br

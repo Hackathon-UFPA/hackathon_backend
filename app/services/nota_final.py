@@ -195,9 +195,15 @@ async def _calcular(db: AsyncSession, hackathon: Hackathon) -> _Consolidado:
         return _Consolidado(homologacao is not None, [], pendencias)
 
     projetos = await listar_projetos_aprovados(db, homologacao.id)
+    tecnicas = await listar_notas_tecnicas(db, hackathon.id)
+    for projeto in projetos:
+        tecnicas.setdefault(
+            projeto.submissao_id,
+            NotasTecnicas(designados=hackathon.avaliadores_por_projeto_final or 0),
+        )
     pontuados = pontuar_projetos(
         projetos,
-        await listar_notas_tecnicas(db, hackathon.id),
+        tecnicas,
         hackathon.peso_comite_cientifico,
         hackathon.peso_comite_tecnico,
     )

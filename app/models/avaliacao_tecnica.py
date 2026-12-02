@@ -22,12 +22,22 @@ class AvaliacaoTecnica(SQLModel, table=True):
             ["submissoes.id", "submissoes.equipe_id", "submissoes.hackathon_id"],
             name="fk_avaliacoes_tecnicas_submissao_equipe_edicao",
         ),
-        UniqueConstraint(
-            "submissao_id", "avaliador_id", name="uq_avaliacoes_tecnicas_submissao_avaliador"
+        UniqueConstraint("designacao_id", name="uq_avaliacoes_tecnicas_designacao"),
+        ForeignKeyConstraint(
+            ["designacao_id", "submissao_id", "equipe_id", "hackathon_id", "avaliador_id"],
+            [
+                "designacoes_projeto_final.id",
+                "designacoes_projeto_final.submissao_id",
+                "designacoes_projeto_final.equipe_id",
+                "designacoes_projeto_final.hackathon_id",
+                "designacoes_projeto_final.avaliador_id",
+            ],
+            name="fk_avaliacoes_tecnicas_designacao",
         ),
     )
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
+    designacao_id: UUID = Field(nullable=False)
     submissao_id: UUID = Field(nullable=False)
     equipe_id: UUID = Field(nullable=False)
     hackathon_id: UUID = Field(nullable=False)

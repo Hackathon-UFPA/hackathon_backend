@@ -123,10 +123,22 @@ class CenarioAvaliacaoTecnica(CenarioTecnico):
             "SELECT * FROM avaliacoes_tecnicas WHERE submissao_id = :s", s=self.projeto_id
         )
 
+    def designacao_de(self, avaliador):
+        return next(
+            d for d in self.designacoes(self.projeto_id) if d["avaliador_id"] == avaliador["id"]
+        )
+
+    def substituir(self, client, atual, substituto, quem=None, motivo="Perda de elegibilidade"):
+        designacao = self.designacao_de(atual)
+        url = f"/admin/projetos-finais/{self.projeto_id}/designacoes/{designacao['id']}/substituir"
+        return client.post(
+            url,
+            json={"substituto_id": str(substituto["id"]), "motivo": motivo},
+            headers=com_token((quem or self.organizador)["id"]),
+        )
+
     def limpar(self):
         h = self.hackathon_id
-        # As notas saem em cascata com as avaliações.
-        self.sql("DELETE FROM avaliacoes_tecnicas WHERE hackathon_id = :h", h=h)
         self.sql("DELETE FROM submissoes_finais WHERE hackathon_id = :h", h=h)
         self.sql("DELETE FROM entregas_mentoria WHERE hackathon_id = :h", h=h)
         self.sql("DELETE FROM marcos_mentoria WHERE hackathon_id = :h", h=h)
@@ -135,11 +147,12 @@ class CenarioAvaliacaoTecnica(CenarioTecnico):
 
 
 @pytest.fixture
-def tecnica(sql, usuario_no_banco):
+def tecnica(sql, usuario_no_banco, limpar_avaliacoes_tecnicas):
     cenario = CenarioAvaliacaoTecnica(sql, usuario_no_banco)
     try:
         yield cenario
     finally:
+        limpar_avaliacoes_tecnicas(cenario.hackathon_id)
         cenario.limpar()
 
 
@@ -273,6 +286,10 @@ def test_avaliacao_enviada_e_imutavel(client, tecnica, sql):
         )
     with pytest.raises(DBAPIError, match="avaliacao_tecnica_imutavel"):
         sql("DELETE FROM notas_criterio_avaliacao_tecnica WHERE avaliacao_id = :a", a=avaliacao_id)
+    with pytest.raises(DBAPIError, match="avaliacao_tecnica_imutavel"):
+        sql("DELETE FROM avaliacoes_tecnicas WHERE id = :a", a=avaliacao_id)
+    with pytest.raises(DBAPIError, match="avaliacao_tecnica_imutavel"):
+        sql("TRUNCATE notas_criterio_avaliacao_tecnica")
 
 
 def test_envios_simultaneos_geram_um_sucesso_e_um_conflito(client, tecnica):
@@ -367,12 +384,13 @@ def test_banco_recusa_avaliacao_com_rubrica_da_proposta(tecnica, sql):
     with pytest.raises(DBAPIError, match="avaliacao_tecnica_rubrica"):
         sql(
             "INSERT INTO avaliacoes_tecnicas (submissao_id, equipe_id, hackathon_id,"
-            " avaliador_id, rubrica_id) VALUES (:s, :e, :h, :a, :r)",
+            " avaliador_id, rubrica_id, designacao_id) VALUES (:s, :e, :h, :a, :r, :d)",
             s=tecnica.projeto_id,
             e=tecnica.equipe_de[tecnica.projeto_id],
             h=tecnica.hackathon_id,
             a=tecnica.autor["id"],
             r=rubrica_proposta,
+            d=tecnica.designacao_de(tecnica.autor)["id"],
         )
 
 
@@ -400,3 +418,166 @@ def test_distribuicao_pula_projeto_com_avaliacao_iniciada(client, tecnica):
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["designacoes_criadas"] == 0
     assert tecnica.avaliadores_do(tecnica.projeto_id) == {tecnica.autor["id"]}
+
+
+@pytest.mark.parametrize("especifica", [True, False])
+@pytest.mark.parametrize(
+    ("persistida", "solicitada", "codigo"),
+    [(2, 3, 409), (2, None, 409), (None, 2, 409), (2, 2, 200), (None, None, 200)],
+)
+def test_rascunho_trava_quantidade(client, tecnica, especifica, persistida, solicitada, codigo):
+    assert tecnica.salvar(client).status_code == 200
+    tecnica.configurar(persistida)
+    url = f"/admin/hackathons/{tecnica.hackathon_id}"
+    headers = com_token(tecnica.organizador["id"])
+    if especifica:
+        url += "/avaliacao-tecnica/configuracao"
+    resposta = client.patch(
+        url, json={"avaliadores_por_projeto_final": solicitada}, headers=headers
+    )
+    assert resposta.status_code == codigo, resposta.text
+    if codigo == 409:
+        assert "já tem avaliação técnica" in resposta.json()["detail"]
+    alteracao = client.patch(
+        f"/admin/hackathons/{tecnica.hackathon_id}",
+        json={"nome": "Nome atualizado", "avaliadores_por_projeto_final": persistida},
+        headers=headers,
+    )
+    assert alteracao.status_code == 200, alteracao.text
+    assert alteracao.json()["nome"] == "Nome atualizado"
+    assert alteracao.json()["avaliadores_por_projeto_final"] == persistida
+
+
+def test_substituicao_preserva_rascunho_e_nao_o_reutiliza(client, tecnica, sql):
+    autor, colega, substituto = tecnica.avaliadores
+    tecnica.designar(tecnica.projeto_id, colega)
+    antiga = tecnica.designacao_de(autor)
+    assert tecnica.salvar(client, tecnica.completo()).status_code == 200
+    assert tecnica.enviar(client, tecnica.completo(), quem=colega).status_code == 200
+    registros_originais = {a["id"]: dict(a) for a in tecnica.registros()}
+    assert tecnica.substituir(client, autor, substituto).status_code == 409
+
+    sql("UPDATE usuarios SET ativo = false WHERE id = :u", u=autor["id"])
+    assert tecnica.substituir(client, autor, colega).status_code == 409
+    assert tecnica.substituir(client, autor, substituto, quem=colega).status_code == 403
+    resposta = tecnica.substituir(client, autor, substituto, motivo="Conta desativada")
+    assert resposta.status_code == 200, resposta.text
+    nova = tecnica.designacao_de(substituto)
+    assert nova["substitui_designacao_id"] == antiga["id"]
+    retirada = next(d for d in tecnica.designacoes(vigentes=False) if d["id"] == antiga["id"])
+    assert retirada["removida_em"] is not None
+    assert retirada["removida_por"] == tecnica.organizador["id"]
+    assert retirada["motivo_substituicao"] == "Conta desativada"
+    assert {a["id"]: dict(a) for a in tecnica.registros()} == registros_originais
+    assert tecnica.consultar(client, quem=substituto).status_code == 404
+
+    sql("UPDATE usuarios SET ativo = true WHERE id = :u", u=autor["id"])
+    sql("UPDATE usuarios SET ativo = false WHERE id = :u", u=substituto["id"])
+    assert tecnica.substituir(client, substituto, autor).status_code == 200
+    assert tecnica.consultar(client).status_code == 404
+    assert tecnica.salvar(client).status_code == 200
+    designacoes_avaliadas = {a["designacao_id"] for a in tecnica.registros()}
+    assert antiga["id"] in designacoes_avaliadas
+    assert tecnica.designacao_de(autor)["id"] in designacoes_avaliadas
+
+
+def test_conflito_declarado_apos_rascunho_permite_substituicao(client, tecnica):
+    autor, impedido, substituto = tecnica.avaliadores
+    assert tecnica.salvar(client).status_code == 200
+    assert tecnica.conflito(client, tecnica.projeto_id, autor).status_code == 201
+    assert tecnica.consultar(client).status_code == 404
+    tecnica.mentorar(tecnica.projeto_id, impedido, encerrada=True)
+    assert tecnica.substituir(client, autor, impedido).status_code == 409
+    dev = tecnica.usuario_no_banco(papel="DEV", senha=None)
+    assert tecnica.substituir(client, autor, substituto, quem=dev).status_code == 200
+
+
+def test_ranking_ignora_avaliacao_removida_mesmo_com_nova_designacao(client, tecnica, sql):
+    autor, colega, substituto = tecnica.avaliadores
+    tecnica.designar(tecnica.projeto_id, colega)
+    sql(
+        "UPDATE hackathon SET peso_comite_cientifico = 40, peso_comite_tecnico = 60 WHERE id = :h",
+        h=tecnica.hackathon_id,
+    )
+    assert tecnica.enviar(client, tecnica.completo()).status_code == 200
+    assert tecnica.enviar(client, tecnica.completo(), quem=colega).status_code == 200
+    url = f"/admin/hackathons/{tecnica.hackathon_id}"
+    headers = com_token(tecnica.organizador["id"])
+    assert client.get(f"{url}/ranking", headers=headers).json()["pode_liberar_para_equipes"]
+
+    sql("UPDATE usuarios SET ativo = false WHERE id = :u", u=autor["id"])
+    recusa = tecnica.substituir(client, autor, substituto)
+    assert recusa.status_code == 409
+    assert "regularização administrativa" in recusa.json()["detail"]
+    assert not client.get(f"{url}/ranking", headers=headers).json()["pode_liberar_para_equipes"]
+
+    # Simula histórico removido por uma operação administrativa externa à API.
+    sql("UPDATE usuarios SET ativo = true WHERE id = :u", u=autor["id"])
+    sql(
+        "UPDATE designacoes_projeto_final SET removida_em = now(), removida_por = :u WHERE id = :d",
+        d=tecnica.designacao_de(autor)["id"],
+        u=tecnica.organizador["id"],
+    )
+    tecnica.designar(tecnica.projeto_id, autor)
+    ranking = client.get(f"{url}/ranking", headers=headers).json()
+    assert not ranking["pode_liberar_para_equipes"]
+    assert ranking["projetos_pendentes"][0]["composicao"]["avaliacoes_tecnicas"] == 1
+    liberacao = client.put(
+        f"{url}/nota-final/visibilidade", json={"visivel_para_equipes": True}, headers=headers
+    )
+    assert liberacao.status_code == 409, liberacao.text
+    assert tecnica.enviar(client, tecnica.completo()).status_code == 200
+    assert client.get(f"{url}/ranking", headers=headers).json()["pode_liberar_para_equipes"]
+
+
+@pytest.mark.parametrize(
+    ("nota", "parecer", "classificacao", "data"),
+    [
+        ("8", None, "PRODUTOS_STARTUPS", True),
+        ("8", " \t\n", "PRODUTOS_STARTUPS", True),
+        (None, "Parecer", "PRODUTOS_STARTUPS", True),
+        ("10.01", "Parecer", "PRODUTOS_STARTUPS", True),
+        ("-0.01", "Parecer", "PRODUTOS_STARTUPS", True),
+        ("8", "Parecer", None, True),
+        ("8", "Parecer", "PRODUTOS_STARTUPS", False),
+    ],
+)
+def test_banco_exige_campos_validos_no_envio(
+    client, tecnica, sql, nota, parecer, classificacao, data
+):
+    assert tecnica.salvar(client, tecnica.completo()).status_code == 200
+    with pytest.raises(DBAPIError, match="ck_avaliacoes_tecnicas_envio"):
+        sql(
+            "UPDATE avaliacoes_tecnicas SET status = 'ENVIADA', nota_final = CAST(:n AS numeric),"
+            " parecer = :p, classificacao = CAST(:c AS classificacao_projeto_final),"
+            " enviada_em = CASE WHEN :data THEN now() END WHERE id = :a",
+            n=nota,
+            p=parecer,
+            c=classificacao,
+            data=data,
+            a=tecnica.registros()[0]["id"],
+        )
+
+
+def test_banco_exige_criterios_da_rubrica_com_notas_validas(client, tecnica, sql):
+    assert tecnica.salvar(client).status_code == 200
+    avaliacao_id = tecnica.registros()[0]["id"]
+    _, (externo,) = tecnica.rubrica("PROPOSTA", [(100, 0, 10)])
+    inserir = (
+        "INSERT INTO notas_criterio_avaliacao_tecnica (avaliacao_id, criterio_id, nota)"
+        " VALUES (:a, :c, :n)"
+    )
+    with pytest.raises(DBAPIError, match="avaliacao_tecnica_criterio"):
+        sql(inserir, a=avaliacao_id, c=externo, n=5)
+    with pytest.raises(DBAPIError, match="avaliacao_tecnica_criterio"):
+        sql(inserir, a=avaliacao_id, c=tecnica.criterios[1], n=6)
+    sql(inserir, a=avaliacao_id, c=tecnica.criterios[0], n=9)
+    with pytest.raises(DBAPIError, match="uq_notas_avaliacao_tecnica_criterio"):
+        sql(inserir, a=avaliacao_id, c=tecnica.criterios[0], n=9)
+    with pytest.raises(DBAPIError, match="avaliacao_tecnica_notas"):
+        sql(
+            "UPDATE avaliacoes_tecnicas SET status = 'ENVIADA', nota_final = 8,"
+            " parecer = 'Parecer', classificacao = 'IDEIAS_INOVADORAS',"
+            " enviada_em = now() WHERE id = :a",
+            a=avaliacao_id,
+        )

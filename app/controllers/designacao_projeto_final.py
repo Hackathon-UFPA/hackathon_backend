@@ -132,13 +132,25 @@ async def listar_vigentes_do_projeto(
     return list((await db.exec(consulta)).all())
 
 
-async def existe_vigente(db: AsyncSession, equipe_id: UUID, avaliador_id: UUID) -> bool:
-    consulta = select(DesignacaoProjetoFinal.id).where(
+async def get_designacao_vigente(
+    db: AsyncSession, equipe_id: UUID, avaliador_id: UUID
+) -> DesignacaoProjetoFinal | None:
+    consulta = select(DesignacaoProjetoFinal).where(
         DesignacaoProjetoFinal.equipe_id == equipe_id,
         DesignacaoProjetoFinal.avaliador_id == avaliador_id,
         col(DesignacaoProjetoFinal.removida_em).is_(None),
     )
-    return (await db.exec(consulta)).first() is not None
+    return (await db.exec(consulta)).first()
+
+
+async def travar_avaliadores(db: AsyncSession, avaliador_ids: list[UUID]) -> None:
+    consulta = (
+        select(Usuario.id)
+        .where(col(Usuario.id).in_(avaliador_ids))
+        .order_by(col(Usuario.id))
+        .with_for_update(read=True)
+    )
+    await db.exec(consulta)
 
 
 async def listar_usuarios_por_id(db: AsyncSession, ids: list[UUID]) -> dict[UUID, Usuario]:
@@ -179,8 +191,7 @@ async def get_conflito(
     return (await db.exec(consulta)).first()
 
 
-def _consulta_projetos_designados(consulta, avaliador_id: UUID):
-    """Consulta do avaliador, com designação vigente, elegibilidade e RN13."""
+def condicoes_elegibilidade_da_designacao():
     designacao = DesignacaoProjetoFinal
     impedimentos = (
         ~select(equipe)
@@ -189,6 +200,15 @@ def _consulta_projetos_designados(consulta, avaliador_id: UUID):
         .exists()
         for equipe, avaliador in _vinculos_impeditivos()
     )
+    return (
+        *_elegivel(Hackathon.organizacao_id),
+        *impedimentos,
+    )
+
+
+def _consulta_projetos_designados(consulta, avaliador_id: UUID):
+    """Consulta do avaliador, com designação vigente, elegibilidade e RN13."""
+    designacao = DesignacaoProjetoFinal
     return (
         consulta.select_from(Submissao)
         .join(
@@ -200,37 +220,22 @@ def _consulta_projetos_designados(consulta, avaliador_id: UUID):
         .where(
             designacao.avaliador_id == avaliador_id,
             col(designacao.removida_em).is_(None),
-            *_elegivel(Hackathon.organizacao_id),
-            *impedimentos,
+            *condicoes_elegibilidade_da_designacao(),
         )
     )
 
 
-async def listar_designacoes_elegiveis_do_hackathon(
-    db: AsyncSession, hackathon_id: UUID
-) -> list[tuple[UUID, UUID]]:
-    """Pares (submissao_id, avaliador_id) das designações vigentes do hackathon cujo avaliador
-    continua elegível e sem impedimento RN13: as mesmas regras do acesso do avaliador."""
+def consulta_designacoes_vigentes(consulta, hackathon_id: UUID):
     designacao = DesignacaoProjetoFinal
-    impedimentos = (
-        ~select(equipe)
-        .where(equipe == designacao.equipe_id, avaliador == designacao.avaliador_id)
-        .correlate(designacao)
-        .exists()
-        for equipe, avaliador in _vinculos_impeditivos()
-    )
-    consulta = (
-        select(designacao.submissao_id, designacao.avaliador_id)
+    return (
+        consulta.select_from(designacao)
         .join(Hackathon, col(Hackathon.id) == col(designacao.hackathon_id))
         .join(Usuario, col(Usuario.id) == col(designacao.avaliador_id))
         .where(
             designacao.hackathon_id == hackathon_id,
             col(designacao.removida_em).is_(None),
-            *_elegivel(Hackathon.organizacao_id),
-            *impedimentos,
         )
     )
-    return [(s, a) for s, a in (await db.exec(consulta)).all()]
 
 
 def _vinculo_submissao_final_validada():
@@ -240,23 +245,25 @@ def _vinculo_submissao_final_validada():
     )
 
 
-def _consulta_projetos_com_artefatos(avaliador_id: UUID):
+def _consulta_projetos_com_artefatos(consulta, avaliador_id: UUID):
     return (
-        _consulta_projetos_designados(select(Submissao, SubmissaoFinal), avaliador_id)
+        _consulta_projetos_designados(consulta, avaliador_id)
         .outerjoin(SubmissaoFinal, _vinculo_submissao_final_validada())
         .options(defer(SubmissaoFinal.relatorio_pdf, raiseload=True))
     )
 
 
 async def listar_projetos_designados(db: AsyncSession, avaliador_id: UUID):
-    consulta = _consulta_projetos_com_artefatos(avaliador_id).order_by(
-        col(Submissao.enviado_em), col(Submissao.id)
-    )
+    consulta = _consulta_projetos_com_artefatos(
+        select(Submissao, SubmissaoFinal), avaliador_id
+    ).order_by(col(Submissao.enviado_em), col(Submissao.id))
     return list((await db.exec(consulta)).all())
 
 
 async def get_projeto_designado(db: AsyncSession, submissao_id: UUID, avaliador_id: UUID):
-    consulta = _consulta_projetos_com_artefatos(avaliador_id).where(Submissao.id == submissao_id)
+    consulta = _consulta_projetos_com_artefatos(
+        select(Submissao, SubmissaoFinal, DesignacaoProjetoFinal.id), avaliador_id
+    ).where(Submissao.id == submissao_id)
     return (await db.exec(consulta)).first()
 
 
