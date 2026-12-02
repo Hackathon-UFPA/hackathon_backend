@@ -117,3 +117,7 @@ Exemplo de envio de uma entrega parcial
 - **Submissão final e versões (BE-S6-07 e BE-S6-08).** O marco `FINAL` recebe a
   [submissão final](submissao-final.md) na mesma entidade de entrega por equipe e marco.
   As versões futuras podem apontar para essa entrega e preservar o histórico de artefatos.
+
+## Avisos in-app (BE-S6-06)
+
+Entrega parcial e submissão final avisam o mentor vigente; a alteração de `data_limite` de um marco avisa integrantes das equipes elegíveis que ainda não entregaram e os mentores vigentes. Marco criado ou excluído não avisa. Detalhes e chaves em [Central de notificações](central-de-notificacoes.md#eventos-de-mentoria).

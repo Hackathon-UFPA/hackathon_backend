@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, Awaitable, Callable
 from datetime import datetime
 from uuid import UUID
 
@@ -33,6 +33,11 @@ from app.services.atribuicao_mentor import exigir_edicao_nao_encerrada
 from app.services.conteudo import agora_utc, edicao
 from app.services.convite import exigir_lider
 from app.services.hackathon import obter_acessivel
+from app.services.notificacao_mentoria import (
+    avisar_entrega_parcial,
+    avisar_prazo_alterado,
+    avisar_submissao_final,
+)
 from app.validations.inscricao import como_utc
 from app.validations.submissao_final import ler_relatorio_pdf, validar_repositorio
 
@@ -74,11 +79,21 @@ async def _validar_calendario(db: AsyncSession, hackathon: Hackathon, marco: Mar
         conflito_mentoria("Um marco parcial deve vir antes do marco final.")
 
 
-async def _confirmar(db: AsyncSession, *, submissao_final: SubmissaoFinal | None = None) -> None:
+async def _confirmar(
+    db: AsyncSession,
+    *,
+    submissao_final: SubmissaoFinal | None = None,
+    avisar: Callable[[], Awaitable[None]] | None = None,
+) -> None:
+    """`avisar` roda na mesma transação, depois de gravar o fato: um conflito de unicidade das
+    escritas cai no tratamento abaixo, e uma falha do aviso em si não derruba a operação."""
     try:
         if submissao_final is not None:
             await db.flush()
             db.add(submissao_final)
+        if avisar is not None:
+            await db.flush()
+            await avisar()
         await db.commit()
     except IntegrityError as erro:
         await db.rollback()
@@ -125,7 +140,9 @@ async def editar_marco(
     hackathon = await _edicao_para_alterar_marcos(db, hackathon_id)
     marco = await _marco(db, hackathon_id, marco_id)
     valores = dados.model_dump(exclude_unset=True)
+    mudou_prazo = False
     if valores:
+        mudou_prazo = valores.get("data_limite", marco.data_limite) != marco.data_limite
         mudou_tipo = valores.get("tipo", marco.tipo) != marco.tipo
         antecipou_prazo = valores.get("data_limite", marco.data_limite) < marco.data_limite
         if (mudou_tipo or antecipou_prazo) and await controller.marco_tem_entregas(db, marco.id):
@@ -136,7 +153,7 @@ async def editar_marco(
         with db.no_autoflush:
             await _validar_calendario(db, hackathon, marco)
         marco.atualizado_em = agora_utc()
-    await _confirmar(db)
+    await _confirmar(db, avisar=(lambda: avisar_prazo_alterado(db, marco)) if mudou_prazo else None)
     return marco
 
 
@@ -252,7 +269,7 @@ async def registrar_entrega(
         referencias=dados.referencias,
     )
     db.add(entrega)
-    await _confirmar(db)
+    await _confirmar(db, avisar=lambda: avisar_entrega_parcial(db, entrega))
     return entrega
 
 
@@ -335,7 +352,9 @@ async def registrar_submissao_final(
         relatorio_pdf=pdf,
     )
     db.add(entrega)
-    await _confirmar(db, submissao_final=submissao)
+    await _confirmar(
+        db, submissao_final=submissao, avisar=lambda: avisar_submissao_final(db, entrega)
+    )
     return _resposta_submissao_final(entrega, submissao)
 
 
