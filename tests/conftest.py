@@ -50,6 +50,26 @@ def executar_sql(comando: str, **params):
     return _executar_transacao((comando,), params)
 
 
+def limpar_versoes_finais(hackathon_id):
+    """Limpeza transacional das versões imutáveis, restrita ao banco de testes."""
+    assert executar_sql("SELECT current_database() AS nome")[0]["nome"].endswith("_test")
+    _executar_transacao(
+        (
+            "ALTER TABLE submissoes_finais DISABLE TRIGGER tg_versao_avaliacao_fixa",
+            "ALTER TABLE versoes_submissao_final DISABLE TRIGGER tg_versao_final_imutavel",
+            "UPDATE submissoes_finais SET versao_avaliacao_id=NULL WHERE hackathon_id=:h",
+            "DELETE FROM verificacoes_repositorio_final WHERE versao_id IN "
+            "(SELECT v.id FROM versoes_submissao_final v JOIN submissoes_finais s "
+            "ON s.entrega_id=v.entrega_id WHERE s.hackathon_id=:h)",
+            "DELETE FROM versoes_submissao_final WHERE entrega_id IN "
+            "(SELECT entrega_id FROM submissoes_finais WHERE hackathon_id=:h)",
+            "ALTER TABLE versoes_submissao_final ENABLE TRIGGER tg_versao_final_imutavel",
+            "ALTER TABLE submissoes_finais ENABLE TRIGGER tg_versao_avaliacao_fixa",
+        ),
+        {"h": hackathon_id},
+    )
+
+
 @pytest.fixture
 def sql():
     return executar_sql

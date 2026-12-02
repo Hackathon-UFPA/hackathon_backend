@@ -30,6 +30,7 @@ class AvaliacaoTecnicaRascunho(BaseModel):
 
 
 class AvaliacaoTecnicaResponse(BaseModel):
+    versao_id: UUID
     id: UUID
     submissao_id: UUID
     avaliador_id: UUID

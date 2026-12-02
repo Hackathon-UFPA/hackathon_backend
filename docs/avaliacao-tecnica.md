@@ -204,15 +204,29 @@ Exemplo de corpo para salvar rascunho ou enviar:
 - O Squad 1 também precisa confirmar a escala de 0 a 10, o arredondamento e os critérios
   mínimos da rubrica `PROJETO_FINAL` (RN10).
 
-## Integração futura com a BE-S6-08
+## Integração com a BE-S6-08
 
-A `main` contém a submissão final da BE-S6-07 e o versionamento da proposta científica.
-A BE-S6-08 deve expor a identidade imutável da versão da submissão final que reúne
-repositório e relatório. Ao criar uma avaliação, grave essa identidade junto da designação
-sob a trava da edição. A consulta e o envio devem usar os artefatos dessa versão, inclusive
-quando já houver uma versão posterior. O tratamento das avaliações existentes também
-deverá ser definido na BE-S6-08 com base na versão comprovadamente avaliada.
+A BE-S6-08 expõe a identidade imutável da versão da submissão final que reúne
+repositório e relatório. A avaliação guarda essa identidade junto da designação sob a trava
+da edição. Consultas e downloads usam os artefatos dessa versão. A migration vincula as
+avaliações preexistentes à versão 1.
 
----
+## Versionamento da submissão final (BE-S6-08)
 
-[← Voltar ao README](../README.md)
+A avaliação técnica, inclusive rascunho, só começa depois do prazo oficial do marco FINAL.
+No instante exato do prazo ainda são aceitos envios e reenvios. Essa separação preserva RF46
+e RN08 e impede que um avaliador comece antes de a equipe terminar os artefatos.
+
+A primeira avaliação fixa a versão imutável sob a mesma trava exclusiva do hackathon usada
+na distribuição e substituição de avaliadores. A resposta inclui `versao_id`; todos os
+avaliadores, inclusive substitutos excepcionais, avaliam a mesma versão. O PostgreSQL impõe
+o vínculo composto entre projeto e versão fixada. Avaliações legadas ficam vinculadas à
+versão 1. Consultas e downloads do Comitê usam a versão fixada; o ranking filtra notas por
+essa versão. A identidade da designação e a imutabilidade das avaliações enviadas continuam
+vigentes.
+
+Após iniciada qualquer avaliação técnica da edição, o prazo final não pode ser alterado.
+Reenvios de projetos com avaliação iniciada são bloqueados. O avaliador designado, elegível
+e sem conflito também pode solicitar revalidação em
+`POST /equipes/{equipe_id}/mentoria/submissao-final/versoes/{versao_id}/revalidar-repositorio`.
+A verificação tem intervalo mínimo de 60 segundos por equipe e não é monitoramento contínuo.

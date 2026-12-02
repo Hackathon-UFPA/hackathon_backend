@@ -12,9 +12,10 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import FaseRubrica, StatusAvaliacao
+from app.const.enums import FaseRubrica, StatusAvaliacao, TipoMarcoMentoria
 from app.controllers.avaliacao_tecnica import (
     get_minha_avaliacao_tecnica,
     listar_notas_tecnicas,
@@ -29,6 +30,7 @@ from app.controllers.designacao_projeto_final import (
     listar_vigentes_do_projeto,
 )
 from app.controllers.hackathon import get_hackathon_para_atualizar
+from app.controllers.mentoria import ultimo_marco
 from app.controllers.rubrica import get_rubrica_do_hackathon, listar_criterios
 from app.exceptions.db import erro_de_integridade_sql
 from app.exceptions.projeto_final import (
@@ -41,11 +43,18 @@ from app.exceptions.projeto_final import (
     quantidade_tecnica_nao_configurada,
     rubrica_tecnica_indisponivel,
 )
-from app.models import AvaliacaoTecnica, CriterioRubrica, NotaCriterioAvaliacaoTecnica, Usuario
+from app.models import (
+    AvaliacaoTecnica,
+    CriterioRubrica,
+    NotaCriterioAvaliacaoTecnica,
+    SubmissaoFinal,
+    Usuario,
+)
 from app.schemas.avaliacao import NotaCriterio
 from app.schemas.avaliacao_tecnica import AvaliacaoTecnicaRascunho, AvaliacaoTecnicaResponse
 from app.services.avaliacao import calcular_nota
 from app.services.hackathon import STATUS_ENCERRADOS
+from app.validations.inscricao import como_utc
 
 
 def _validar(
@@ -75,6 +84,7 @@ def _validar(
 async def _resposta(db: AsyncSession, avaliacao: AvaliacaoTecnica) -> AvaliacaoTecnicaResponse:
     return AvaliacaoTecnicaResponse(
         id=avaliacao.id,
+        versao_id=avaliacao.versao_id,
         submissao_id=avaliacao.submissao_id,
         avaliador_id=avaliacao.avaliador_id,
         rubrica_id=avaliacao.rubrica_id,
@@ -124,6 +134,9 @@ async def salvar(
         hackathon = await get_hackathon_para_atualizar(db, projeto.hackathon_id)
         if hackathon.status in STATUS_ENCERRADOS:
             avaliacao_tecnica_encerrada()
+        marco = await ultimo_marco(db, hackathon.id, TipoMarcoMentoria.FINAL)
+        if marco is None or datetime.now(UTC) <= como_utc(marco.data_limite):
+            raise HTTPException(409, "A avaliação técnica começa após o prazo final de submissão.")
         # Revalida depois da trava: uma redistribuição ou conflito pode ter tirado o acesso.
         designado = await get_projeto_designado(db, submissao_id, avaliador.id)
         if designado is None:
@@ -179,7 +192,17 @@ async def salvar(
 
         agora = datetime.now(UTC)
         if avaliacao is None:
+            identidade = (
+                await db.exec(
+                    select(SubmissaoFinal).where(SubmissaoFinal.submissao_id == submissao_id)
+                )
+            ).one()
+            if identidade.versao_avaliacao_id is None:
+                identidade.versao_avaliacao_id = submissao_final.id
+                db.add(identidade)
+                await db.flush()
             avaliacao = AvaliacaoTecnica(
+                versao_id=identidade.versao_avaliacao_id,
                 designacao_id=designacao_id,
                 submissao_id=projeto.id,
                 equipe_id=projeto.equipe_id,

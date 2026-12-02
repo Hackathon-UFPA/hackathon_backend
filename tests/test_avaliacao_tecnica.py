@@ -8,10 +8,101 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.exc import DBAPIError
 
+from tests.conftest import limpar_versoes_finais
 from tests.test_convites import com_token
 from tests.test_designacao_projetos_finais import CenarioTecnico
 
 CLASSIFICACOES = ["IDEIAS_INOVADORAS", "PRODUTOS_STARTUPS", "NAO_APROVADO"]
+
+
+def test_avaliacao_tecnica_aguarda_encerramento_do_prazo(client, tecnica, sql):
+    sql(
+        "UPDATE marcos_mentoria SET data_limite=now()+interval '1 day' WHERE id=:m",
+        m=tecnica.marco_id,
+    )
+    resposta = tecnica.salvar(client)
+    assert resposta.status_code == 409
+    assert tecnica.registros() == []
+
+
+def test_avaliadores_fixam_ultima_versao_e_impedem_reabertura(client, tecnica, sql):
+    segunda = sql(
+        "INSERT INTO versoes_submissao_final(entrega_id, submissao_id, numero, repositorio_url,"
+        " repositorio_validado_em, relatorio_pdf, enviado_por, enviado_em, data_limite_no_envio,"
+        " conteudo_hash) SELECT entrega_id, submissao_id, 2, repositorio_url,"
+        " repositorio_validado_em, decode('2550444632','hex'), enviado_por, enviado_em,"
+        " data_limite_no_envio, 'segunda' FROM versoes_submissao_final WHERE id=:v RETURNING id",
+        v=tecnica.versao_id,
+    )[0]["id"]
+    primeira = tecnica.salvar(client)
+    assert primeira.status_code == 200, primeira.text
+    assert primeira.json()["versao_id"] == str(segunda)
+    outra = tecnica.salvar(client, quem=tecnica.avaliadores[1])
+    assert outra.status_code == 200, outra.text
+    assert outra.json()["versao_id"] == str(segunda)
+    projeto = client.get(
+        f"/comite-tecnico/projetos-finais/{tecnica.projeto_id}",
+        headers=com_token(tecnica.autor["id"]),
+    )
+    assert projeto.json()["submissao_final"]["versao_id"] == str(segunda)
+    arquivo = client.get(
+        f"/comite-tecnico/projetos-finais/{tecnica.projeto_id}/relatorio",
+        headers=com_token(tecnica.autor["id"]),
+    )
+    assert arquivo.content == b"%PDF2"
+    with pytest.raises(DBAPIError, match="fk_avaliacao_tecnica_versao_fixada"):
+        sql(
+            "UPDATE avaliacoes_tecnicas SET versao_id=:v WHERE id=:a",
+            v=tecnica.versao_id,
+            a=primeira.json()["id"],
+        )
+    resposta = client.patch(
+        f"/admin/hackathons/{tecnica.hackathon_id}/mentoria/marcos/{tecnica.marco_id}",
+        headers=com_token(tecnica.organizador["id"]),
+        json={"data_limite": (datetime.now(UTC) + timedelta(days=1)).isoformat()},
+    )
+    assert resposta.status_code == 409, resposta.text
+
+
+def test_avaliador_designado_revalida_repositorio(client, tecnica, monkeypatch):
+    from app.services import mentoria
+
+    async def validar(url):
+        return None
+
+    monkeypatch.setattr(mentoria, "validar_repositorio", validar)
+    equipe = tecnica.equipe_de[tecnica.projeto_id]
+    caminho = (
+        f"/equipes/{equipe}/mentoria/submissao-final/versoes/"
+        f"{tecnica.versao_id}/revalidar-repositorio"
+    )
+    resposta = client.post(caminho, headers=com_token(tecnica.autor["id"]))
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["estado"] == "ACESSIVEL"
+
+
+def test_reenvio_bloqueado_mesmo_com_prazo_reaberto_fora_da_api(client, tecnica, sql):
+    from tests.test_versoes_submissao_final import pdf
+
+    assert tecnica.salvar(client).status_code == 200
+    sql(
+        "UPDATE marcos_mentoria SET data_limite=now()+interval '1 day' WHERE id=:m",
+        m=tecnica.marco_id,
+    )
+    sql(
+        "UPDATE hackathon SET treinamento_concluido_em=now()-interval '10 days' WHERE id=:h",
+        h=tecnica.hackathon_id,
+    )
+    equipe = tecnica.equipe_de[tecnica.projeto_id]
+    resposta = client.post(
+        f"/equipes/{equipe}/mentoria/submissao-final/reenviar",
+        params={"repositorio_url": "https://github.com/equipe/projeto"},
+        content=pdf(),
+        headers=com_token(tecnica.lider_de[tecnica.projeto_id]["id"])
+        | {"Content-Type": "application/pdf"},
+    )
+    assert resposta.status_code == 409, resposta.text
+    assert "avaliação técnica" in resposta.json()["detail"]
 
 
 class CenarioAvaliacaoTecnica(CenarioTecnico):
@@ -62,13 +153,13 @@ class CenarioAvaliacaoTecnica(CenarioTecnico):
                 " tipo) VALUES (:id, :h, 'Final', 'Instruções', :prazo, 'FINAL') RETURNING id",
                 id=uuid4(),
                 h=self.hackathon_id,
-                prazo=datetime.now(UTC) + timedelta(days=5),
+                prazo=datetime.now(UTC) - timedelta(seconds=1),
             )[0]["id"]
         entrega_id = uuid4()
         self.sql(
             "INSERT INTO entregas_mentoria(id, marco_id, equipe_id, hackathon_id, enviado_por,"
             " enviado_em, data_limite_no_envio, descricao, referencias)"
-            " SELECT :id, m.id, :e, m.hackathon_id, :autor, now(), m.data_limite, 'Final',"
+            " SELECT :id, m.id, :e, m.hackathon_id, :autor, m.data_limite, m.data_limite, 'Final',"
             " '{https://github.com/a/b}' FROM marcos_mentoria m WHERE m.id = :m",
             id=entrega_id,
             m=self.marco_id,
@@ -77,17 +168,26 @@ class CenarioAvaliacaoTecnica(CenarioTecnico):
         )
         self.sql(
             "INSERT INTO submissoes_finais(entrega_id, marco_id, equipe_id, hackathon_id,"
-            " submissao_id, tipo_marco, repositorio_url, repositorio_validado_em, relatorio_pdf)"
-            " VALUES (:en, :m, :e, :h, :p, 'FINAL', 'https://github.com/a/b', now(),"
-            " '\\x25504446')",
+            " submissao_id, tipo_marco) VALUES (:en, :m, :e, :h, :p, 'FINAL')",
             en=entrega_id,
             m=self.marco_id,
             e=self.equipe_de[self.projeto_id],
             h=self.hackathon_id,
             p=self.projeto_id,
         )
+        self.versao_id = self.sql(
+            "INSERT INTO versoes_submissao_final(entrega_id, submissao_id, numero,"
+            " repositorio_url, repositorio_validado_em, relatorio_pdf, enviado_por,"
+            " enviado_em, data_limite_no_envio, conteudo_hash)"
+            " SELECT :e, :s, 1, 'https://github.com/a/b', now(), '\\x25504446',"
+            " enviado_por, enviado_em, data_limite_no_envio, 'fixture'"
+            " FROM entregas_mentoria WHERE id=:e RETURNING id",
+            e=entrega_id,
+            s=self.projeto_id,
+        )[0]["id"]
 
     def remover_submissao_final(self):
+        limpar_versoes_finais(self.hackathon_id)
         self.sql("DELETE FROM submissoes_finais WHERE hackathon_id = :h", h=self.hackathon_id)
 
     @property
@@ -140,6 +240,7 @@ class CenarioAvaliacaoTecnica(CenarioTecnico):
 
     def limpar(self):
         h = self.hackathon_id
+        limpar_versoes_finais(h)
         self.sql("DELETE FROM submissoes_finais WHERE hackathon_id = :h", h=h)
         self.sql("DELETE FROM entregas_mentoria WHERE hackathon_id = :h", h=h)
         self.sql("DELETE FROM marcos_mentoria WHERE hackathon_id = :h", h=h)

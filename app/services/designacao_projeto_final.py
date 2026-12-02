@@ -67,8 +67,8 @@ from app.models import (
     Hackathon,
     ResultadoProposta,
     Submissao,
-    SubmissaoFinal,
     Usuario,
+    VersaoSubmissaoFinal,
 )
 from app.schemas.designacao_projeto_final import (
     AvaliadorTecnicoDesignadoResponse,
@@ -410,7 +410,7 @@ async def consultar_conflitos(db: AsyncSession, hackathon_id: UUID) -> list[Conf
 
 
 def _resposta_projeto_designado(
-    projeto: Submissao, submissao_final: SubmissaoFinal | None
+    projeto: Submissao, submissao_final: VersaoSubmissaoFinal | None
 ) -> ProjetoFinalParaAvaliacaoResponse:
     resposta = ProjetoFinalParaAvaliacaoResponse.model_validate(projeto)
     if submissao_final is not None:

@@ -15,6 +15,7 @@ from app.models import (
     ResultadoProposta,
     Submissao,
     SubmissaoFinal,
+    VersaoSubmissaoFinal,
 )
 
 ORDEM_CALENDARIO = (MarcoMentoria.data_limite, MarcoMentoria.ordem, MarcoMentoria.id)
@@ -137,17 +138,41 @@ async def projetos_com_submissao_final(db: AsyncSession, hackathon_id: UUID) -> 
 
 async def get_submissao_final(db: AsyncSession, equipe_id: UUID):
     consulta = (
-        select(EntregaMentoria, SubmissaoFinal)
+        select(EntregaMentoria, VersaoSubmissaoFinal)
         .join(SubmissaoFinal, SubmissaoFinal.entrega_id == EntregaMentoria.id)
+        .join(VersaoSubmissaoFinal, VersaoSubmissaoFinal.entrega_id == SubmissaoFinal.entrega_id)
         .where(SubmissaoFinal.equipe_id == equipe_id)
-        .options(defer(SubmissaoFinal.relatorio_pdf, raiseload=True))
+        .order_by(col(VersaoSubmissaoFinal.numero).desc())
+        .limit(1)
+        .options(defer(VersaoSubmissaoFinal.relatorio_pdf, raiseload=True))
     )
     return (await db.exec(consulta)).first()
 
 
 async def get_relatorio_final(db: AsyncSession, equipe_id: UUID) -> bytes | None:
-    consulta = select(SubmissaoFinal.relatorio_pdf).where(SubmissaoFinal.equipe_id == equipe_id)
+    consulta = (
+        select(VersaoSubmissaoFinal.relatorio_pdf)
+        .join(SubmissaoFinal, SubmissaoFinal.entrega_id == VersaoSubmissaoFinal.entrega_id)
+        .where(SubmissaoFinal.equipe_id == equipe_id)
+        .order_by(col(VersaoSubmissaoFinal.numero).desc())
+        .limit(1)
+    )
     return (await db.exec(consulta)).first()
+
+
+async def versoes(db, equipe_id, *, versao_id=None, limite=50, deslocamento=0):
+    consulta = (
+        select(EntregaMentoria, VersaoSubmissaoFinal)
+        .join(VersaoSubmissaoFinal, VersaoSubmissaoFinal.entrega_id == EntregaMentoria.id)
+        .where(EntregaMentoria.equipe_id == equipe_id)
+        .options(defer(VersaoSubmissaoFinal.relatorio_pdf, raiseload=True))
+        .order_by(col(VersaoSubmissaoFinal.numero).desc())
+        .limit(limite)
+        .offset(deslocamento)
+    )
+    if versao_id is not None:
+        consulta = consulta.where(VersaoSubmissaoFinal.id == versao_id)
+    return list((await db.exec(consulta)).all())
 
 
 async def destinatarios_do_prazo(

@@ -1,8 +1,12 @@
 from collections.abc import AsyncIterable, Awaitable, Callable
 from datetime import datetime
+from hashlib import sha256
 from uuid import UUID
 
+from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import defer
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import PapelUsuario, SituacaoEquipe, StatusHackathon, TipoMarcoMentoria
@@ -18,7 +22,16 @@ from app.exceptions.auth import acesso_negado
 from app.exceptions.conteudo import item_nao_encontrado
 from app.exceptions.convite import equipe_nao_encontrada, hackathon_nao_encontrado
 from app.exceptions.db import erro_de_integridade_sql
-from app.models import EntregaMentoria, Equipe, Hackathon, MarcoMentoria, SubmissaoFinal, Usuario
+from app.models import (
+    EntregaMentoria,
+    Equipe,
+    Hackathon,
+    MarcoMentoria,
+    SubmissaoFinal,
+    Usuario,
+    VerificacaoRepositorio,
+    VersaoSubmissaoFinal,
+)
 from app.schemas.mentoria import (
     ArtefatosSubmissaoFinalResponse,
     EntregaMentoriaCreate,
@@ -98,6 +111,8 @@ async def _confirmar(
     except IntegrityError as erro:
         await db.rollback()
         mensagem = str(erro.orig)
+        if "versoes_submissao_final_enviado_por_chave_idempotencia_key" in mensagem:
+            conflito_mentoria("Chave de idempotência reutilizada com outro conteúdo.")
         if "uq_marcos_mentoria_final" in mensagem:
             conflito_mentoria("A edição já possui um marco de entrega final.")
         if "uq_entregas_mentoria_marco_equipe" in mensagem:
@@ -143,6 +158,11 @@ async def editar_marco(
     mudou_prazo = False
     if valores:
         mudou_prazo = valores.get("data_limite", marco.data_limite) != marco.data_limite
+        if mudou_prazo and marco.tipo == TipoMarcoMentoria.FINAL:
+            from app.controllers.avaliacao_tecnica import existe_avaliacao_tecnica
+
+            if await existe_avaliacao_tecnica(db, hackathon.id):
+                conflito_mentoria("O prazo final não pode mudar após iniciar a avaliação técnica.")
         mudou_tipo = valores.get("tipo", marco.tipo) != marco.tipo
         antecipou_prazo = valores.get("data_limite", marco.data_limite) < marco.data_limite
         if (mudou_tipo or antecipou_prazo) and await controller.marco_tem_entregas(db, marco.id):
@@ -274,9 +294,12 @@ async def registrar_entrega(
 
 
 def artefatos_submissao_final(
-    submissao: SubmissaoFinal, relatorio_url: str
+    submissao: VersaoSubmissaoFinal, relatorio_url: str
 ) -> ArtefatosSubmissaoFinalResponse:
     return ArtefatosSubmissaoFinalResponse(
+        versao_id=submissao.id,
+        numero_versao=submissao.numero,
+        protocolo=submissao.protocolo,
         repositorio=RepositorioFinalResponse(
             url=submissao.repositorio_url, validado_em=submissao.repositorio_validado_em
         ),
@@ -287,10 +310,11 @@ def artefatos_submissao_final(
 
 
 def _resposta_submissao_final(
-    entrega: EntregaMentoria, submissao: SubmissaoFinal
+    entrega: EntregaMentoria, submissao: VersaoSubmissaoFinal
 ) -> SubmissaoFinalResponse:
     artefatos = artefatos_submissao_final(
-        submissao, f"/equipes/{entrega.equipe_id}/mentoria/submissao-final/relatorio"
+        submissao,
+        f"/equipes/{entrega.equipe_id}/mentoria/submissao-final/versoes/{submissao.id}/relatorio",
     )
     return SubmissaoFinalResponse(
         **artefatos.model_dump(),
@@ -299,9 +323,9 @@ def _resposta_submissao_final(
         marco_id=entrega.marco_id,
         equipe_id=entrega.equipe_id,
         hackathon_id=entrega.hackathon_id,
-        enviado_por=entrega.enviado_por,
-        enviado_em=entrega.enviado_em,
-        data_limite_no_envio=entrega.data_limite_no_envio,
+        enviado_por=submissao.enviado_por,
+        enviado_em=submissao.enviado_em,
+        data_limite_no_envio=submissao.data_limite_no_envio,
     )
 
 
@@ -312,6 +336,9 @@ async def registrar_submissao_final(
     repositorio_url: str,
     relatorio: AsyncIterable[bytes],
     content_type: str,
+    chave: str | None = None,
+    *,
+    reenvio: bool = False,
 ) -> SubmissaoFinalResponse:
     if await get_hackathon_id_da_equipe(db, equipe_id) is None:
         equipe_nao_encontrada()
@@ -320,6 +347,23 @@ async def registrar_submissao_final(
     pdf = await ler_relatorio_pdf(relatorio, content_type)
 
     hackathon, equipe = await _equipe_para_envio(db, usuario, equipe_id)
+    conteudo_hash = sha256(repositorio_url.encode() + b"\x00" + pdf + bytes([reenvio])).hexdigest()
+    if chave is not None:
+        anterior = (
+            await db.exec(
+                select(VersaoSubmissaoFinal)
+                .where(
+                    VersaoSubmissaoFinal.enviado_por == usuario.id,
+                    VersaoSubmissaoFinal.chave_idempotencia == chave,
+                )
+                .options(defer(VersaoSubmissaoFinal.relatorio_pdf, raiseload=True))
+            )
+        ).first()
+        if anterior is not None:
+            linhas = await controller.versoes(db, equipe.id, versao_id=anterior.id)
+            if not linhas or anterior.conteudo_hash != conteudo_hash:
+                conflito_mentoria("Chave de idempotência reutilizada com outro conteúdo.")
+            return _resposta_submissao_final(*linhas[0])
     proposta_id = await controller.proposta_aprovada_da_equipe(db, equipe.id, hackathon.id)
     if equipe.situacao != SituacaoEquipe.HOMOLOGADA or proposta_id is None:
         conflito_mentoria("A equipe precisa estar homologada e ter proposta aprovada.")
@@ -328,8 +372,15 @@ async def registrar_submissao_final(
     if marco is None:
         item_nao_encontrado("Marco final")
     _instante_de_envio(hackathon, marco)
-    if await controller.get_submissao_final(db, equipe.id) is not None:
+    existente = await controller.get_submissao_final(db, equipe.id)
+    if existente is not None and not reenvio:
         conflito_mentoria("A equipe já registrou sua submissão final.")
+    if existente is None and reenvio:
+        conflito_mentoria("Registre o primeiro envio antes de reenviar.")
+    from app.controllers.avaliacao_tecnica import projetos_com_avaliacao_tecnica
+
+    if await projetos_com_avaliacao_tecnica(db, [proposta_id]):
+        conflito_mentoria("A avaliação técnica já foi iniciada.")
     await validar_repositorio(repositorio_url)
     agora = _instante_de_envio(hackathon, marco)
     entrega = EntregaMentoria(
@@ -341,30 +392,58 @@ async def registrar_submissao_final(
         data_limite_no_envio=marco.data_limite,
         descricao=marco.titulo,
     )
-    submissao = SubmissaoFinal(
+    if existente is not None:
+        entrega = existente[0]
+    identidade = SubmissaoFinal(
         entrega_id=entrega.id,
         marco_id=marco.id,
         equipe_id=equipe.id,
         hackathon_id=hackathon.id,
         submissao_id=proposta_id,
+    )
+    if existente is None:
+        db.add(entrega)
+        await db.flush()
+        db.add(identidade)
+        await db.flush()
+    submissao = VersaoSubmissaoFinal(
+        entrega_id=entrega.id,
+        submissao_id=proposta_id,
+        numero=existente[1].numero + 1 if existente else 1,
+        enviado_por=usuario.id,
+        enviado_em=agora,
+        data_limite_no_envio=marco.data_limite,
         repositorio_url=repositorio_url,
         repositorio_validado_em=agora,
         relatorio_pdf=pdf,
+        chave_idempotencia=chave,
+        conteudo_hash=conteudo_hash,
     )
-    db.add(entrega)
+    db.add(submissao)
     await _confirmar(
-        db, submissao_final=submissao, avisar=lambda: avisar_submissao_final(db, entrega)
+        db, avisar=lambda: avisar_submissao_final(db, entrega, submissao.id if reenvio else None)
     )
     return _resposta_submissao_final(entrega, submissao)
 
 
-async def _autorizar_consulta_entregas(db: AsyncSession, usuario: Usuario, equipe_id: UUID) -> None:
+async def _autorizar_consulta_entregas(
+    db: AsyncSession, usuario: Usuario, equipe_id: UUID, *, tecnica: bool = False
+) -> None:
     equipe = await get_equipe_by_id(db, equipe_id)
     if equipe is None:
         equipe_nao_encontrada()
     hackathon = await obter_acessivel(db, equipe.hackathon_id, usuario)
     if usuario.papel == PapelUsuario.DEV or _gestor_da_edicao(usuario, hackathon):
         return
+    if tecnica and usuario.papel == PapelUsuario.COMITE_TECNICO:
+        from app.controllers.designacao_projeto_final import get_projeto_designado
+
+        resultado = await controller.get_submissao_final(db, equipe_id)
+        if (
+            resultado is not None
+            and await get_projeto_designado(db, resultado[1].submissao_id, usuario.id) is not None
+        ):
+            return
     if usuario.papel == PapelUsuario.MENTOR and mesma_organizacao(
         usuario, hackathon.organizacao_id
     ):
@@ -397,7 +476,7 @@ async def consultar_entrega(
 async def consultar_submissao_final(
     db: AsyncSession, usuario: Usuario, equipe_id: UUID
 ) -> SubmissaoFinalResponse:
-    await _autorizar_consulta_entregas(db, usuario, equipe_id)
+    await _autorizar_consulta_entregas(db, usuario, equipe_id, tecnica=True)
     resultado = await controller.get_submissao_final(db, equipe_id)
     if resultado is None:
         item_nao_encontrado("Submissão final")
@@ -405,8 +484,67 @@ async def consultar_submissao_final(
 
 
 async def baixar_relatorio_final(db: AsyncSession, usuario: Usuario, equipe_id: UUID) -> bytes:
-    await _autorizar_consulta_entregas(db, usuario, equipe_id)
+    await _autorizar_consulta_entregas(db, usuario, equipe_id, tecnica=True)
     relatorio = await controller.get_relatorio_final(db, equipe_id)
     if relatorio is None:
         item_nao_encontrado("Relatório final")
     return relatorio
+
+
+async def listar_versoes(db, usuario, equipe_id, limite, deslocamento):
+    await _autorizar_consulta_entregas(db, usuario, equipe_id, tecnica=True)
+    linhas = await controller.versoes(db, equipe_id, limite=limite, deslocamento=deslocamento)
+    return [_resposta_submissao_final(entrega, versao) for entrega, versao in linhas]
+
+
+async def consultar_versao(db, usuario, equipe_id, versao_id):
+    await _autorizar_consulta_entregas(db, usuario, equipe_id, tecnica=True)
+    linhas = await controller.versoes(db, equipe_id, versao_id=versao_id)
+    if not linhas:
+        item_nao_encontrado("Versão da submissão final")
+    return _resposta_submissao_final(*linhas[0])
+
+
+async def baixar_relatorio_versao(db, usuario, equipe_id, versao_id):
+    await consultar_versao(db, usuario, equipe_id, versao_id)
+    return (
+        await db.exec(
+            select(VersaoSubmissaoFinal.relatorio_pdf).where(VersaoSubmissaoFinal.id == versao_id)
+        )
+    ).one()
+
+
+async def revalidar_repositorio(db, usuario, equipe_id, versao_id):
+    versao = await consultar_versao(db, usuario, equipe_id, versao_id)
+    # Serializa verificações da equipe; a espera também enxerga o cooldown já confirmado.
+    await get_equipe_by_id(db, equipe_id, para_atualizar=True)
+    ultima = (
+        await db.exec(
+            select(VerificacaoRepositorio)
+            .join(VersaoSubmissaoFinal, VersaoSubmissaoFinal.id == VerificacaoRepositorio.versao_id)
+            .join(EntregaMentoria, EntregaMentoria.id == VersaoSubmissaoFinal.entrega_id)
+            .where(EntregaMentoria.equipe_id == equipe_id)
+            .order_by(col(VerificacaoRepositorio.verificado_em).desc())
+            .limit(1)
+        )
+    ).first()
+    agora = agora_utc()
+    if ultima is not None and (agora - como_utc(ultima.verificado_em)).total_seconds() < 60:
+        raise HTTPException(
+            429, "Aguarde 60 segundos entre verificações.", headers={"Retry-After": "60"}
+        )
+    estado = "ACESSIVEL"
+    try:
+        await validar_repositorio(versao.repositorio.url)
+    except HTTPException as erro:
+        if erro.status_code not in (422, 503):
+            raise
+        estado = "INDISPONIVEL_RESTRITO" if erro.status_code == 422 else "FALHA_TEMPORARIA"
+    verificacao = await db.get(VerificacaoRepositorio, versao_id)
+    if verificacao is None:
+        verificacao = VerificacaoRepositorio(versao_id=versao_id)
+    verificacao.verificado_em = agora_utc()
+    verificacao.estado = estado
+    db.add(verificacao)
+    await db.commit()
+    return {"versao_id": versao_id, "verificado_em": verificacao.verificado_em, "estado": estado}

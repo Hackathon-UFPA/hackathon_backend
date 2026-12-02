@@ -1,0 +1,308 @@
+"""BE-S6-08: versões, concorrência, isolamento e validação sem rede externa."""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from threading import Barrier
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+from pypdf import PdfWriter
+from sqlalchemy.exc import DBAPIError
+
+from app.services import mentoria
+from tests.conftest import limpar_versoes_finais
+from tests.test_atribuicoes_mentor import headers, s
+from tests.test_painel_mentor import acompanhar, calendario, organizacao
+
+__all__ = ["s", "calendario", "organizacao"]
+
+
+def pdf(largura=100):
+    arquivo = BytesIO()
+    writer = PdfWriter()
+    writer.add_blank_page(width=largura, height=100)
+    writer.write(arquivo)
+    return arquivo.getvalue()
+
+
+@pytest.fixture
+def final(s, calendario, sql, monkeypatch):
+    lider = s.membro()
+    sql("UPDATE membros_equipe SET funcao='LIDER' WHERE usuario_id=:u", u=lider["id"])
+    sql("UPDATE hackathon SET treinamento_concluido_em=now()-interval '10 days' WHERE id=:h", h=s.h)
+    marco = calendario.marco("Final", 5, tipo="FINAL")
+    chamadas = []
+
+    async def validar(url):
+        chamadas.append(url)
+
+    monkeypatch.setattr(mentoria, "validar_repositorio", validar)
+    yield SimpleNamespace(
+        lider=lider,
+        marco=marco,
+        chamadas=chamadas,
+        url=f"/equipes/{s.equipes[0]}/mentoria/submissao-final",
+    )
+    limpar_versoes_finais(s.h)
+    sql("DELETE FROM submissoes_finais WHERE hackathon_id=:h", h=s.h)
+
+
+def enviar(client, final, *, reenvio=False, chave=None, arquivo=None, usuario=None, url=None):
+    cabecalhos = headers(usuario or final.lider) | {"Content-Type": "application/pdf"}
+    if chave:
+        cabecalhos["Idempotency-Key"] = chave
+    return client.post(
+        final.url + ("/reenviar" if reenvio else ""),
+        params={"repositorio_url": url or "https://github.com/equipe/projeto"},
+        content=pdf() if arquivo is None else arquivo,
+        headers=cabecalhos,
+    )
+
+
+def test_reenvio_preserva_identidade_historico_autoria_e_pdf(client, final, s, sql):
+    primeira = enviar(client, final)
+    assert primeira.status_code == 201, primeira.text
+    segunda = enviar(client, final, reenvio=True, arquivo=pdf(200))
+    assert segunda.status_code == 201, segunda.text
+    v1, v2 = primeira.json(), segunda.json()
+    assert v1["id"] == v2["id"] and v1["submissao_id"] == v2["submissao_id"]
+    assert v2["numero_versao"] == 2 and v1["protocolo"] != v2["protocolo"]
+    assert v2["enviado_por"] == str(final.lider["id"])
+    auth = headers(final.lider)
+    assert client.get(final.url, headers=auth).json() == v2
+    historico = client.get(final.url + "/versoes", headers=auth).json()
+    assert [v["numero_versao"] for v in historico] == [2, 1]
+    assert len(client.get(final.url + "/versoes?limite=1&deslocamento=1", headers=auth).json()) == 1
+    for versao, arquivo in ((v1, pdf()), (v2, pdf(200))):
+        detalhe = client.get(final.url + f"/versoes/{versao['versao_id']}", headers=auth)
+        assert detalhe.status_code == 200
+        assert client.get(detalhe.json()["relatorio"]["url"], headers=auth).content == arquivo
+    assert len(final.chamadas) == 2  # As consultas não chamam o GitHub.
+    assert (
+        sql("SELECT count(*) AS n FROM entregas_mentoria WHERE equipe_id=:e", e=s.equipes[0])[0][
+            "n"
+        ]
+        == 1
+    )
+
+
+def test_idempotencia_retorna_versao_original_mesmo_apos_novo_envio(client, final):
+    primeira = enviar(client, final, chave="primeiro").json()
+    segunda = enviar(client, final, reenvio=True, chave="segundo").json()
+    assert enviar(client, final, chave="primeiro").json() == primeira
+    assert enviar(client, final, reenvio=True, chave="segundo").json() == segunda
+    assert enviar(client, final, reenvio=True, chave="segundo", arquivo=pdf(300)).status_code == 409
+    assert len(final.chamadas) == 2
+    assert client.get(primeira["relatorio"]["url"], headers=headers(final.lider)).content == pdf()
+
+
+@pytest.mark.parametrize("falha", ["pdf", "url", "github", "prazo", "prazo_durante_github"])
+def test_falhas_preservam_versao_vigente(client, final, sql, monkeypatch, falha):
+    original = enviar(client, final).json()
+    kwargs = {}
+    esperado = 422
+    if falha == "pdf":
+        kwargs["arquivo"] = b"invalido"
+    elif falha == "url":
+        kwargs["url"] = "http://127.0.0.1/segredo"
+    elif falha == "github":
+
+        async def indisponivel(url):
+            raise HTTPException(503, "Falha temporária")
+
+        monkeypatch.setattr(mentoria, "validar_repositorio", indisponivel)
+        esperado = 503
+    else:
+        prazo = datetime.now(UTC) - timedelta(seconds=1)
+        if falha == "prazo":
+            sql("UPDATE marcos_mentoria SET data_limite=:p WHERE id=:m", p=prazo, m=final.marco)
+        else:
+
+            async def atrasar(url):
+                monkeypatch.setattr(mentoria, "agora_utc", lambda: prazo + timedelta(days=6))
+
+            monkeypatch.setattr(mentoria, "validar_repositorio", atrasar)
+        esperado = 409
+    resposta = enviar(client, final, reenvio=True, **kwargs)
+    assert resposta.status_code == esperado, resposta.text
+    assert client.get(final.url, headers=headers(final.lider)).json() == original
+
+
+@pytest.mark.parametrize("mesma_chave", [False, True])
+def test_reenvios_concorrentes_serializam_numeros_e_idempotencia(client, final, mesma_chave):
+    assert enviar(client, final).status_code == 201
+    barreira = Barrier(2)
+
+    def reenviar(n):
+        barreira.wait(timeout=10)
+        return enviar(client, final, reenvio=True, chave="igual" if mesma_chave else str(n))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        respostas = list(pool.map(reenviar, [1, 2]))
+    assert [r.status_code for r in respostas] == [201, 201]
+    numeros = [r.json()["numero_versao"] for r in respostas]
+    assert sorted(numeros) == ([2, 2] if mesma_chave else [2, 3])
+
+
+def test_permissoes_e_acesso_cruzado(client, final, s):
+    versao = enviar(client, final).json()
+    colega = s.membro()
+    outro = s.membro(s.equipes[1])
+    assert enviar(client, final, reenvio=True, usuario=colega).status_code == 403
+    for caminho in (
+        "",
+        "/versoes",
+        f"/versoes/{versao['versao_id']}",
+        f"/versoes/{versao['versao_id']}/relatorio",
+    ):
+        assert client.get(final.url + caminho, headers=headers(outro)).status_code == 403
+    caminho = f"/equipes/{s.equipes[1]}/mentoria/submissao-final/versoes/{versao['versao_id']}"
+    assert client.get(caminho, headers=headers(outro)).status_code == 404
+    assert client.get(final.url + f"/versoes/{uuid4()}", headers=headers(colega)).status_code == 404
+
+
+def test_revalidacao_separada_com_cooldown_e_sem_mutar_historico(client, final, monkeypatch):
+    original = enviar(client, final).json()
+    caminho = final.url + f"/versoes/{original['versao_id']}/revalidar-repositorio"
+
+    async def restrito(url):
+        raise HTTPException(422, "Restrito")
+
+    monkeypatch.setattr(mentoria, "validar_repositorio", restrito)
+    resposta = client.post(caminho, headers=headers(final.lider))
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["estado"] == "INDISPONIVEL_RESTRITO"
+    assert client.post(caminho, headers=headers(final.lider)).status_code == 429
+    assert client.get(final.url, headers=headers(final.lider)).json() == original
+
+
+def test_banco_impede_alterar_ou_apagar_versao(client, final, sql):
+    versao = enviar(client, final).json()["versao_id"]
+    for comando in (
+        "UPDATE versoes_submissao_final SET numero=99 WHERE id=:v",
+        "DELETE FROM versoes_submissao_final WHERE id=:v",
+    ):
+        with pytest.raises(DBAPIError, match="versao_submissao_final_imutavel"):
+            sql(comando, v=versao)
+
+
+def test_mentor_vigente_recebe_um_aviso_por_versao(client, final, s, sql):
+    mentor = s.mentor()
+    acompanhar(client, s, mentor)
+    assert enviar(client, final, chave="v1").status_code == 201
+    assert enviar(client, final, reenvio=True, chave="v2").status_code == 201
+    assert enviar(client, final, reenvio=True, chave="v2").status_code == 201
+    avisos = sql(
+        "SELECT chave_idempotencia FROM notificacoes WHERE usuario_id=:u "
+        "AND referencia_tipo='SUBMISSAO_FINAL_MENTORIA'",
+        u=mentor["id"],
+    )
+    assert len(avisos) == 2
+
+
+def test_prazo_inclusivo_permite_reenvio(client, final, sql, monkeypatch):
+    assert enviar(client, final).status_code == 201
+    prazo = sql("SELECT data_limite FROM marcos_mentoria WHERE id=:m", m=final.marco)[0][
+        "data_limite"
+    ]
+    monkeypatch.setattr(mentoria, "agora_utc", lambda: prazo)
+    resposta = enviar(client, final, reenvio=True)
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["numero_versao"] == 2
+
+
+@pytest.mark.parametrize("mesma_chave", [False, True])
+def test_primeiros_envios_concorrentes_nao_duplicam_entrega(client, final, mesma_chave):
+    barreira = Barrier(2)
+
+    def primeiro(n):
+        barreira.wait(timeout=10)
+        return enviar(client, final, chave="igual" if mesma_chave else str(n))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        respostas = list(pool.map(primeiro, [1, 2]))
+    assert sorted(r.status_code for r in respostas) == ([201, 201] if mesma_chave else [201, 409])
+    if mesma_chave:
+        assert respostas[0].json() == respostas[1].json()
+
+
+def test_idempotencia_retorna_resultado_apos_prazo(client, final, sql):
+    primeira = enviar(client, final, chave="primeira").json()
+    segunda = enviar(client, final, reenvio=True, chave="segunda").json()
+    sql(
+        "UPDATE marcos_mentoria SET data_limite=now()-interval '1 second' WHERE id=:m",
+        m=final.marco,
+    )
+    assert enviar(client, final, chave="primeira").json() == primeira
+    assert enviar(client, final, reenvio=True, chave="segunda").json() == segunda
+
+
+def test_cooldown_nao_pode_ser_contornado_trocando_versao(client, final):
+    primeira = enviar(client, final).json()
+    segunda = enviar(client, final, reenvio=True).json()
+    base = final.url + "/versoes/"
+    auth = headers(final.lider)
+    assert (
+        client.post(
+            base + primeira["versao_id"] + "/revalidar-repositorio", headers=auth
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            base + segunda["versao_id"] + "/revalidar-repositorio", headers=auth
+        ).status_code
+        == 429
+    )
+
+
+def test_gestores_de_outra_organizacao_nao_acessam_versoes(
+    client, final, s, sql, organizacao, usuario_no_banco
+):
+    versao = enviar(client, final).json()["versao_id"]
+    proprietaria, externa = organizacao(), organizacao()
+    gestor = usuario_no_banco(papel="ORGANIZADOR")
+    sql("UPDATE hackathon SET organizacao_id=:o WHERE id=:h", o=proprietaria, h=s.h)
+    sql("UPDATE usuarios SET organizacao_id=:o WHERE id=:u", o=externa, u=gestor["id"])
+    for caminho in ("/versoes", f"/versoes/{versao}", f"/versoes/{versao}/relatorio"):
+        assert client.get(final.url + caminho, headers=headers(gestor)).status_code in (403, 404)
+    assert client.post(
+        final.url + f"/versoes/{versao}/revalidar-repositorio", headers=headers(gestor)
+    ).status_code in (403, 404)
+
+
+def test_revalidacoes_concorrentes_respeitam_cooldown(client, final):
+    versao = enviar(client, final).json()["versao_id"]
+    barreira = Barrier(2)
+
+    def revalidar(_):
+        barreira.wait(timeout=10)
+        return client.post(
+            final.url + f"/versoes/{versao}/revalidar-repositorio", headers=headers(final.lider)
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(revalidar, [1, 2])) == [200, 429]
+
+
+def test_revalidacao_registra_falha_temporaria(client, final, monkeypatch, sql):
+    versao = enviar(client, final).json()["versao_id"]
+
+    async def indisponivel(url):
+        raise HTTPException(503, "Falha temporária")
+
+    monkeypatch.setattr(mentoria, "validar_repositorio", indisponivel)
+    resposta = client.post(
+        final.url + f"/versoes/{versao}/revalidar-repositorio", headers=headers(final.lider)
+    )
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["estado"] == "FALHA_TEMPORARIA"
+    assert (
+        sql("SELECT estado FROM verificacoes_repositorio_final WHERE versao_id=:v", v=versao)[0][
+            "estado"
+        ]
+        == "FALHA_TEMPORARIA"
+    )

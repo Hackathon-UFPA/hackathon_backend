@@ -782,8 +782,7 @@ def test_historico_ignora_a_submissao_final(client, s, cenario, calendario, sql)
     proposta = sql("SELECT id FROM submissoes WHERE equipe_id=:e", e=s.equipes[0])[0]["id"]
     sql(
         "INSERT INTO submissoes_finais(entrega_id,marco_id,equipe_id,hackathon_id,submissao_id,"
-        "tipo_marco,repositorio_url,repositorio_validado_em,relatorio_pdf)"
-        " VALUES(:en,:m,:e,:h,:p,'FINAL','https://github.com/a/b',now(),'\\x25504446')",
+        "tipo_marco) VALUES(:en,:m,:e,:h,:p,'FINAL')",
         en=entrega,
         m=final,
         e=s.equipes[0],

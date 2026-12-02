@@ -154,3 +154,22 @@ Para adicionar um valor: crie uma migration nova com `ALTER TYPE <tipo> ADD VALU
 ---
 
 [← Voltar ao README](../README.md)
+## Versões da submissão final — BE-S6-08
+
+Migration aditiva `V202612021200__versoes_submissao_final.sql` (migrations anteriores intactas):
+
+- `submissoes_finais`: identidade estável da entrega/proposta e `versao_avaliacao_id` fixada.
+- `versoes_submissao_final`: UUID, número único por entrega, repositório e validação original,
+  PDF e tamanho calculado (até 10 MiB), autor, envio, prazo vigente, protocolo UUID único,
+  chave de idempotência por autor e hash SHA-256 do conteúdo/operação.
+- `verificacoes_repositorio_final`: último horário e estado de acessibilidade por versão,
+  separados dos dados imutáveis de envio.
+- `avaliacoes_tecnicas.versao_id`: obrigatório; FK composta para projeto/versão fixada,
+  impedindo que o mesmo projeto seja avaliado em versões diferentes.
+
+O backfill cria versão 1 a partir de cada envio/entrega existente e vincula avaliações
+preexistentes. Os bytes são removidos da tabela antiga na mesma migration, sem duplicação
+permanente. Gatilhos impedem edição, exclusão ou truncamento das versões e troca da versão
+fixada. A API usa a última versão aceita como vigente; o Comitê usa a fixada após início da
+avaliação. Envios usam as travas existentes da edição/equipe, e avaliações fixam a versão
+sob a trava exclusiva do hackathon. Metadados usam consultas com PDF adiado e `raiseload`.
