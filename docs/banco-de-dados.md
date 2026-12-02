@@ -2,6 +2,8 @@
 
 # Banco de dados
 
+BE-S6-11: `V202611271000__pesos_nota_final.sql` adiciona `hackathon.peso_comite_cientifico` e `peso_comite_tecnico` (`numeric(5,2)`, sem padrão, somam 100: `ck_hackathon_pesos_nota_final`) e `nota_final_visivel_equipes` (nasce `false`; só vira `true` com pesos: `ck_hackathon_nota_final_visivel`). A trava dos pesos pela abertura da avaliação fica no serviço. Detalhes em [Nota final](nota-final.md).
+
 BE-S6-03: `V202611261100__feedbacks_mentoria.sql` adiciona `feedbacks_mentoria` (só inserção: trigger bloqueia `UPDATE` e `DELETE`, correção por `corrige_id`, idempotência por autor e chaves compostas para equipe, marco, entrega e correção). Detalhes em [Feedbacks do mentor](feedbacks-mentoria.md).
 
 BE-S5-02: `V202611161500__cadastro_por_convite_idempotencia.sql` adiciona `convites.token_hash` (SHA-256 do token do link de cadastro próprio), `token_expira_em` e `token_utilizado_em`, e `equipes.criada_por`, `chave_idempotencia` e `hash_requisicao` (único por `criada_por` e chave, para o `POST /equipes` idempotente). Detalhes em [Cadastro da equipe e dos integrantes](cadastro-equipe-integrantes.md).
