@@ -674,12 +674,66 @@ def test_ler_o_chat_marca_o_aviso_e_o_proximo_cria_outro(client, s, cenario, sql
     assert len(novos) == 2 and novos[-1]["lida_em"] is None
 
 
-def test_marcar_lida_na_central_sem_abrir_o_chat_nao_gera_aviso_novo(client, s, cenario, sql):
+def nao_lidas_na_central(client, usuario):
+    resposta = client.get("/me/notificacoes/nao-lidas/contagem", headers=headers(usuario))
+    assert resposta.status_code == 200, resposta.text
+    return resposta.json()["nao_lidas"]
+
+
+def test_marcar_lida_na_central_sem_abrir_o_chat_reabre_o_aviso(client, s, cenario, sql):
+    mandar(client, cenario.mentor, s.equipes[0], "um")
+    [antes] = client.get("/me/notificacoes", headers=headers(cenario.integrante)).json()
+    assert nao_lidas_na_central(client, cenario.integrante) == 1
+    client.post(
+        f"/me/notificacoes/{antes['notificacao_id']}/lida", headers=headers(cenario.integrante)
+    )
+    assert nao_lidas_na_central(client, cenario.integrante) == 0
+
+    mandar(client, cenario.mentor, s.equipes[0], "dois")
+    [aviso] = client.get("/me/notificacoes", headers=headers(cenario.integrante)).json()
+    # O mesmo aviso (um por conversa) volta a não lido, com o criado_em renovado.
+    assert aviso["notificacao_id"] == antes["notificacao_id"]
+    assert aviso["lida_em"] is None and aviso["criado_em"] > antes["criado_em"]
+    assert nao_lidas_na_central(client, cenario.integrante) == 1
+    # O contador do próprio chat não depende do aviso da central.
+    assert nao_lidas(client, cenario.integrante, s.equipes[0])["nao_lidas"] == 2
+
+
+def test_reabrir_nao_aumenta_o_contador_se_o_aviso_ja_estava_nao_lido(client, s, cenario, sql):
+    consulta = "SELECT id, criado_em FROM notificacoes WHERE usuario_id=:u"
+    mandar(client, cenario.mentor, s.equipes[0], "um")
+    [antes] = sql(consulta, u=cenario.integrante["id"])
+    for texto in ("dois", "três"):
+        mandar(client, cenario.mentor, s.equipes[0], texto)
+    # Já não lido: o comando não toca na linha, então o criado_em não é renovado.
+    assert sql(consulta, u=cenario.integrante["id"]) == [antes]
+    assert nao_lidas_na_central(client, cenario.integrante) == 1
+
+
+def test_ler_na_central_nao_quebra_o_aviso_ao_ler_o_chat(client, s, cenario, sql):
+    mandar(client, cenario.mentor, s.equipes[0], "um")
+    client.post("/me/notificacoes/lidas", headers=headers(cenario.integrante))
+    mandar(client, cenario.mentor, s.equipes[0], "dois")
+    assert nao_lidas_na_central(client, cenario.integrante) == 1
+    assert marcar(client, cenario.integrante, s.equipes[0]).json() == {"nao_lidas": 0}
+    assert nao_lidas_na_central(client, cenario.integrante) == 0
+
+
+def test_reabertura_concorrente_nao_duplica_nem_perde(client, s, cenario, sql):
     mandar(client, cenario.mentor, s.equipes[0], "um")
     sql("UPDATE notificacoes SET lida_em=now() WHERE usuario_id=:u", u=cenario.integrante["id"])
-    mandar(client, cenario.mentor, s.equipes[0], "dois")
-    [aviso] = avisos(sql, cenario.integrante["id"])  # sem aviso novo: a chave ainda é a mesma
-    assert aviso["lida_em"] is not None
+    barreira = Barrier(2)
+
+    def enviar_junto(texto):
+        barreira.wait(timeout=10)
+        return enviar(client, cenario.mentor, s.equipes[0], texto).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(enviar_junto, ["a", "b"])) == [201, 201]
+    [aviso] = avisos(sql, cenario.integrante["id"])
+    assert aviso["lida_em"] is None
+    assert nao_lidas_na_central(client, cenario.integrante) == 1
+    assert nao_lidas(client, cenario.integrante, s.equipes[0])["nao_lidas"] == 3
 
 
 def test_falha_ao_notificar_nao_derruba_a_mensagem(client, s, cenario, sql, monkeypatch):

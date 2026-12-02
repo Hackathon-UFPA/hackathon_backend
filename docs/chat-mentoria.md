@@ -111,13 +111,22 @@ mensagens com `seq` maior que o ponteiro e autor diferente do usuário.
 
 ## Notificação in-app
 
-Tipo `CHAT`, sem e-mail e sem o texto da mensagem. Fica isolada em `_notificar_mensagem`
-(`app/services/chat_mentoria.py`) para a BE-S6-06 refinar.
+Tipo `CHAT`, sem e-mail e sem o texto da mensagem, produzida por `_notificar_mensagem`
+(`app/services/chat_mentoria.py`). A tabela completa de eventos de mentoria está em
+[Central de notificações](central-de-notificacoes.md#eventos-de-mentoria).
 
 - Destinatários: mentor vigente e integrantes, menos o autor.
 - Chave `chat_mentoria:{equipe_id}:{ultima_seq_lida do destinatário}`. Enquanto o destinatário não
   lê, as novas mensagens caem na mesma chave: **um aviso por conversa**. Ao ler, o ponteiro avança e
   a próxima mensagem cria um aviso novo.
+- **Reabertura (BE-S6-06).** Se o destinatário marcou o aviso como lido na central **sem abrir o
+  chat**, a mensagem seguinte o reabre: um único `INSERT ... ON CONFLICT (usuario_id,
+  chave_idempotencia) DO UPDATE SET lida_em = NULL, criado_em = now() WHERE lida_em IS NOT NULL`,
+  sem SELECT antes. Se o aviso já está não lido, nada muda e o contador da central não sobe.
+  **O `criado_em` do aviso do chat pode ser renovado**, então ele sobe na lista da central.
+  O contador de não lidas do próprio chat (ponteiro) é independente do aviso.
+- Quando o mentor é substituído ou a atribuição é encerrada, os avisos de chat daquela equipe do
+  mentor antigo viram lidos (ele não acessa mais a conversa).
 - `referencia_tipo = CHAT_MENTORIA`, `referencia_id = equipe_id`, `dados = { "equipe_id": ... }`.
 - A gravação roda num savepoint: se falhar, a mensagem é gravada mesmo assim.
 
@@ -147,17 +156,16 @@ Tipo `CHAT`, sem e-mail e sem o texto da mensagem. Fica isolada em `_notificar_m
 
 ## Limitações conhecidas
 
-1. Se o usuário marcar o aviso como lido na central **sem abrir o chat**, as novas mensagens não
-   geram aviso novo até ele ler o chat (a chave só muda quando o ponteiro avança).
-2. O mentor novo vê o histórico de integrantes e do mentor anterior como **não lido**, porque o
+1. O mentor novo vê o histórico de integrantes e do mentor anterior como **não lido**, porque o
    ponteiro dele começa em zero.
-3. Apagar um usuário ou uma equipe com mensagens falha (chaves sem cascata), como nas outras
+2. Apagar um usuário ou uma equipe com mensagens falha (chaves sem cascata), como nas outras
    tabelas só de inserção.
-4. O polling é por consulta; não há push. O processo é único, sem Redis nem WebSocket.
+3. O polling é por consulta; não há push. O processo é único, sem Redis nem WebSocket.
 
 ## Testes
 
 [`tests/test_chat_mentoria.py`](../tests/test_chat_mentoria.py): privacidade (duas organizações,
 outro mentor, outro integrante, avaliador, gestor), equipe inelegível, mentor substituído, cursor e
 ordem, envios simultâneos com polling sem perda nem repetição, leitura e não lidas, edição
-encerrada, limite de envio, tamanho, idempotência, trigger, notificação, resumo sem N+1 e Swagger.
+encerrada, limite de envio, tamanho, idempotência, trigger, notificação, resumo sem N+1 e Swagger. A reabertura do aviso (incluindo concorrência e contador) e os
+demais avisos da mentoria estão em `tests/test_notificacoes_mentoria.py` e `tests/test_chat_mentoria.py`.

@@ -117,8 +117,9 @@ async def _notificar_mensagem(
 ) -> None:
     """Aviso in-app (nunca e-mail) e sem o texto. Destinatários: mentor vigente e integrantes,
     menos o autor. A chave inclui o ponteiro de leitura do destinatário: enquanto ele não lê, as
-    novas mensagens caem na mesma chave (um aviso por conversa). Uma falha aqui não derruba a
-    mensagem (savepoint). A BE-S6-06 refina este ponto."""
+    novas mensagens caem na mesma chave (um aviso por conversa). Se o destinatário marcou esse
+    aviso como lido na central sem abrir o chat, a nova mensagem o reabre (não lido, `criado_em`
+    renovado). Uma falha aqui não derruba a mensagem (savepoint)."""
     try:
         async with db.begin_nested():
             destinatarios = {m.usuario_id for m in await listar_membros(db, equipe.id)}
@@ -143,6 +144,7 @@ async def _notificar_mensagem(
                     referencia_tipo="CHAT_MENTORIA",
                     referencia_id=equipe.id,
                     dados={"equipe_id": equipe.id},
+                    reabrir=True,
                 )
     except Exception:
         logger.exception("Não foi possível avisar sobre a mensagem do chat da equipe %s", equipe.id)

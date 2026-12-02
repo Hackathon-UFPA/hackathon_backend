@@ -52,11 +52,16 @@ async def notificar(
     referencia_tipo: str | None = None,
     referencia_id: UUID | None = None,
     dados: dict | None = None,
+    reabrir: bool = False,
 ) -> int | None:
     """Avisa os usuários na central, sem commit: roda na transação do fato gerador.
 
     `chave` identifica o fato (ex.: `convite:{id}`). Para um mesmo usuário, repetir a chave não
     duplica o aviso, nem com chamadas simultâneas. Devolve quantos avisos novos criou.
+
+    Com `reabrir=True` (usado só pelo chat), repetir a chave de um aviso já lido o reabre: volta a
+    não lido e o `criado_em` é renovado, num único comando atômico. Se já estava não lido, nada
+    muda. Nesse modo o retorno soma os avisos criados e os reabertos.
 
     Um aviso não derruba a ação principal: se a gravação falhar, o erro vai para o log, nada é
     gravado (a escrita roda num savepoint, então a transação de quem chamou segue válida) e o
@@ -88,7 +93,7 @@ async def notificar(
     await db.flush()
     try:
         async with db.begin_nested():
-            return await inserir_ignorando_repetidas(db, valores)
+            return await inserir_ignorando_repetidas(db, valores, reabrir=reabrir)
     except Exception:
         logger.exception(
             "Não foi possível criar a notificação %s (chave %s) para %d usuário(s)",
