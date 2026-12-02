@@ -4,12 +4,14 @@ from sqlalchemy.orm import defer
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import TipoMarcoMentoria
+from app.const.enums import SituacaoEquipe, TipoMarcoMentoria
 from app.models import (
     AtribuicaoMentor,
     EntregaMentoria,
+    Equipe,
     HomologacaoResultado,
     MarcoMentoria,
+    MembroEquipe,
     ResultadoProposta,
     Submissao,
     SubmissaoFinal,
@@ -146,3 +148,36 @@ async def get_submissao_final(db: AsyncSession, equipe_id: UUID):
 async def get_relatorio_final(db: AsyncSession, equipe_id: UUID) -> bytes | None:
     consulta = select(SubmissaoFinal.relatorio_pdf).where(SubmissaoFinal.equipe_id == equipe_id)
     return (await db.exec(consulta)).first()
+
+
+async def destinatarios_do_prazo(
+    db: AsyncSession, hackathon_id: UUID, marco_id: UUID
+) -> tuple[list[UUID], list[UUID]]:
+    """Quem avisar quando o prazo de um marco muda, só na edição do marco: (integrantes, mentores).
+    Equipes elegíveis são as homologadas com proposta aprovada. Os integrantes são os das que
+    ainda não entregaram este marco; os mentores são os vigentes de todas as elegíveis."""
+    elegiveis = select(Equipe.id).where(
+        Equipe.hackathon_id == hackathon_id,
+        Equipe.situacao == SituacaoEquipe.HOMOLOGADA,
+        select(ResultadoProposta.id)
+        .where(
+            ResultadoProposta.equipe_id == Equipe.id,
+            ResultadoProposta.hackathon_id == hackathon_id,
+            col(ResultadoProposta.aprovada).is_(True),
+        )
+        .exists(),
+    )
+    ja_entregaram = select(EntregaMentoria.equipe_id).where(EntregaMentoria.marco_id == marco_id)
+    integrantes = select(MembroEquipe.usuario_id).where(
+        col(MembroEquipe.equipe_id).in_(elegiveis),
+        col(MembroEquipe.equipe_id).not_in(ja_entregaram),
+    )
+    mentores = select(AtribuicaoMentor.mentor_id).where(
+        AtribuicaoMentor.hackathon_id == hackathon_id,
+        col(AtribuicaoMentor.equipe_id).in_(elegiveis),
+        col(AtribuicaoMentor.encerrada_em).is_(None),
+    )
+    return (
+        list((await db.exec(integrantes)).all()),
+        list((await db.exec(mentores)).all()),
+    )
