@@ -22,6 +22,7 @@ class CenarioAvaliacaoTecnica(CenarioTecnico):
         (self.projeto_id,) = self.pronto(1, 3, 2)
         self.autor = self.avaliadores[0]
         self.designar(self.projeto_id, self.autor)
+        self.designar(self.projeto_id, self.avaliadores[1])
         self.rubrica_id, self.criterios = self.rubrica("PROJETO_FINAL", [(60, 0, 10), (40, 1, 5)])
         self.publicar(self.rubrica_id)
         self.marco_id = None
@@ -310,14 +311,13 @@ def test_envios_simultaneos_geram_um_sucesso_e_um_conflito(client, tecnica):
 
 @pytest.mark.parametrize("operacao", ["salvar", "enviar", "consultar"])
 def test_avaliador_nao_designado_recebe_404(client, tecnica, operacao):
-    resposta = getattr(tecnica, operacao)(client, quem=tecnica.avaliadores[1])
+    resposta = getattr(tecnica, operacao)(client, quem=tecnica.avaliadores[2])
     assert resposta.status_code == 404
     assert tecnica.registros() == []
 
 
 def test_avaliador_nao_ve_a_avaliacao_do_colega(client, tecnica):
     colega = tecnica.avaliadores[1]
-    tecnica.designar(tecnica.projeto_id, colega)
     assert tecnica.salvar(client, tecnica.completo()).status_code == 200
     assert tecnica.consultar(client, quem=colega).status_code == 404
 
@@ -409,7 +409,7 @@ def test_redistribuir_projeto_com_avaliacao_iniciada_responde_409(client, tecnic
     outros = tecnica.avaliadores[1:3]
     resposta = tecnica.redistribuir(client, tecnica.projeto_id, outros)
     assert resposta.status_code == 409
-    assert tecnica.avaliadores_do(tecnica.projeto_id) == {tecnica.autor["id"]}
+    assert tecnica.avaliadores_do(tecnica.projeto_id) == {a["id"] for a in tecnica.avaliadores[:2]}
 
 
 def test_distribuicao_pula_projeto_com_avaliacao_iniciada(client, tecnica):
@@ -417,7 +417,30 @@ def test_distribuicao_pula_projeto_com_avaliacao_iniciada(client, tecnica):
     resposta = tecnica.distribuir(client)
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["designacoes_criadas"] == 0
-    assert tecnica.avaliadores_do(tecnica.projeto_id) == {tecnica.autor["id"]}
+    assert tecnica.avaliadores_do(tecnica.projeto_id) == {a["id"] for a in tecnica.avaliadores[:2]}
+
+
+def test_aumentar_quantidade_exige_regularizar_distribuicao_antes_do_rascunho(client, tecnica):
+    configuracao = client.patch(
+        f"/admin/hackathons/{tecnica.hackathon_id}/avaliacao-tecnica/configuracao",
+        json={"avaliadores_por_projeto_final": 3},
+        headers=com_token(tecnica.organizador["id"]),
+    )
+    assert configuracao.status_code == 200, configuracao.text
+    assert len(tecnica.designacoes()) == 2
+
+    resposta = tecnica.salvar(client)
+    assert resposta.status_code == 409, resposta.text
+    assert "regularize a distribuição antes da primeira avaliação" in resposta.json()["detail"]
+    assert tecnica.registros() == []
+
+    distribuicao = tecnica.distribuir(client)
+    assert distribuicao.status_code == 200, distribuicao.text
+    assert distribuicao.json()["designacoes_criadas"] == 1
+    assert len(tecnica.designacoes()) == 3
+    rascunho = tecnica.salvar(client)
+    assert rascunho.status_code == 200, rascunho.text
+    assert rascunho.json()["status"] == "RASCUNHO"
 
 
 @pytest.mark.parametrize("especifica", [True, False])
@@ -450,7 +473,6 @@ def test_rascunho_trava_quantidade(client, tecnica, especifica, persistida, soli
 
 def test_substituicao_preserva_rascunho_e_nao_o_reutiliza(client, tecnica, sql):
     autor, colega, substituto = tecnica.avaliadores
-    tecnica.designar(tecnica.projeto_id, colega)
     antiga = tecnica.designacao_de(autor)
     assert tecnica.salvar(client, tecnica.completo()).status_code == 200
     assert tecnica.enviar(client, tecnica.completo(), quem=colega).status_code == 200
@@ -494,7 +516,6 @@ def test_conflito_declarado_apos_rascunho_permite_substituicao(client, tecnica):
 
 def test_ranking_ignora_avaliacao_removida_mesmo_com_nova_designacao(client, tecnica, sql):
     autor, colega, substituto = tecnica.avaliadores
-    tecnica.designar(tecnica.projeto_id, colega)
     sql(
         "UPDATE hackathon SET peso_comite_cientifico = 40, peso_comite_tecnico = 60 WHERE id = :h",
         h=tecnica.hackathon_id,

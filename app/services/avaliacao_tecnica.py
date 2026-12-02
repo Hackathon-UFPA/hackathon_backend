@@ -10,6 +10,7 @@ Segue o fluxo da avaliação científica (BE-S4-10), com tabelas próprias:
 from datetime import UTC, datetime
 from uuid import UUID
 
+from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -17,10 +18,16 @@ from app.const.enums import FaseRubrica, StatusAvaliacao
 from app.controllers.avaliacao_tecnica import (
     get_minha_avaliacao_tecnica,
     listar_notas_tecnicas,
+    projetos_com_avaliacao_tecnica,
     salvar_avaliacao_tecnica,
     substituir_notas_tecnicas,
 )
-from app.controllers.designacao_projeto_final import get_projeto_designado
+from app.controllers.designacao_projeto_final import (
+    contar_tecnicos_entre,
+    get_projeto_designado,
+    impedidos_por_equipe,
+    listar_vigentes_do_projeto,
+)
 from app.controllers.hackathon import get_hackathon_para_atualizar
 from app.controllers.rubrica import get_rubrica_do_hackathon, listar_criterios
 from app.exceptions.db import erro_de_integridade_sql
@@ -130,6 +137,23 @@ async def salvar(
             avaliacao_tecnica_enviada()
         if hackathon.avaliadores_por_projeto_final is None:
             quantidade_tecnica_nao_configurada()
+        # Só a primeira avaliação do projeto exige distribuição completa. Avaliações
+        # existentes e novos avaliadores de substituições excepcionais podem prosseguir.
+        if not await projetos_com_avaliacao_tecnica(db, [submissao_id]):
+            designacoes = await listar_vigentes_do_projeto(db, submissao_id)
+            impedidos = (await impedidos_por_equipe(db, [projeto.equipe_id]))[projeto.equipe_id]
+            candidatos = [d.avaliador_id for d in designacoes if d.avaliador_id not in impedidos]
+            elegiveis = await contar_tecnicos_entre(db, candidatos, hackathon.organizacao_id)
+            quantidade = hackathon.avaliadores_por_projeto_final
+            if len(designacoes) != quantidade or elegiveis != quantidade:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        "Organizador, regularize a distribuição antes da primeira avaliação "
+                        f"técnica. O projeto precisa de exatamente {quantidade} designações "
+                        "vigentes e elegíveis, sem conflitos de interesse RN13."
+                    ),
+                )
         rubrica = await get_rubrica_do_hackathon(
             db, projeto.hackathon_id, FaseRubrica.PROJETO_FINAL
         )
