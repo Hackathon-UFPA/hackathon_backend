@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # renovações do aviso por convite (a troca de e-mail conta no máximo, não no intervalo)
     CONVITE_REENVIO_INTERVALO_SEGUNDOS: int = Field(default=300, ge=0)
     CONVITE_REENVIO_MAX: int = Field(default=5, gt=0)
+    # BE-S6-05: limite de envio no chat da mentoria, por autor e equipe (contado no banco)
+    CHAT_MENTORIA_LIMITE_MENSAGENS: int = Field(default=30, gt=0)
+    CHAT_MENTORIA_JANELA_SEGUNDOS: int = Field(default=60, gt=0)
 
     # E-mail transacional (RNF28, RF60). As credenciais vêm só do ambiente.
     # `console` só registra no log (desenvolvimento); `smtp` envia de verdade.
