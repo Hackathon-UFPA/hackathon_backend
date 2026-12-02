@@ -95,6 +95,7 @@ Cada rota lista no Swagger os códigos que ela pode devolver.
 | E-mails transacionais e fila de envio | [emails.md](emails.md)                                |
 | Painel do mentor                | [painel-mentor.md](painel-mentor.md)                        |
 | Feedbacks do mentor e histórico | [feedbacks-mentoria.md](feedbacks-mentoria.md)              |
+| Chat privado equipe–mentor      | [chat-mentoria.md](chat-mentoria.md)                        |
 
 ---
 

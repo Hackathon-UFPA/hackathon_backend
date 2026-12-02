@@ -129,3 +129,20 @@ async def marcar_do_convite_como_lidas(db: AsyncSession, usuario_id: UUID, convi
         .returning(col(Notificacao.id))
     )
     return len((await db.exec(comando)).all())
+
+
+async def marcar_do_chat_como_lidas(db: AsyncSession, usuario_id: UUID, equipe_id: UUID) -> int:
+    """Marca como lidas (sem commit) as notificações do chat da equipe, de chave
+    `chat_mentoria:{equipe}:*`."""
+    comando = (
+        update(Notificacao)
+        .where(
+            Notificacao.usuario_id == usuario_id,
+            Notificacao.tipo == TipoNotificacao.CHAT,
+            col(Notificacao.chave_idempotencia).like(f"chat_mentoria:{equipe_id}:%"),
+            col(Notificacao.lida_em).is_(None),
+        )
+        .values(lida_em=AGORA_UTC)
+        .returning(col(Notificacao.id))
+    )
+    return len((await db.exec(comando)).all())
