@@ -29,7 +29,7 @@ Enum `tipo_notificacao` (Postgres, como `tipo_email`). Adicionar um tipo é uma 
 | `PROPOSTA` | Proposta enviada (RF28) | Líder | `protocolo_proposta:{protocolo_id}` |
 | `RESULTADO` | Resultado homologado (RF33) | Todos os integrantes de cada equipe com proposta | `resultado:{homologacao_id}:{equipe_id}` |
 | `MENTOR` | Atribuição, substituição ou encerramento (RF38, RF53) | Equipe, mentor e mentor anterior | `mentoria:{atribuicao_id}:{tipo}` |
-| `CHAT` | **Sem produtor ainda** (BE-S6-06) | — | a definir no produtor |
+| `CHAT` | Nova mensagem no [chat da mentoria](chat-mentoria.md) (BE-S6-05; refino na BE-S6-06), sem e-mail e sem o texto | Mentor vigente e integrantes, menos o autor | `chat_mentoria:{equipe_id}:{ultima_seq_lida}` |
 | `PRAZO` | **Sem produtor ainda** (BE-S7-06/07) | — | a definir no produtor |
 
 Convidado sem conta recebe só o e-mail. A notificação não é retroativa se a conta for criada depois.

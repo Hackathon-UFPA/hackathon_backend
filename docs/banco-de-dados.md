@@ -2,6 +2,8 @@
 
 # Banco de dados
 
+BE-S6-05: `V202611261200__chat_mentoria.sql` adiciona `mensagens_chat_mentoria` (só inserção, com `seq` como cursor e lock por equipe no envio) e `leituras_chat_mentoria` (ponteiro de leitura por usuário e equipe). Detalhes em [Chat da mentoria](chat-mentoria.md).
+
 BE-S6-03: `V202611261100__feedbacks_mentoria.sql` adiciona `feedbacks_mentoria` (só inserção: trigger bloqueia `UPDATE` e `DELETE`, correção por `corrige_id`, idempotência por autor e chaves compostas para equipe, marco, entrega e correção). Detalhes em [Feedbacks do mentor](feedbacks-mentoria.md).
 
 BE-S5-02: `V202611161500__cadastro_por_convite_idempotencia.sql` adiciona `convites.token_hash` (SHA-256 do token do link de cadastro próprio), `token_expira_em` e `token_utilizado_em`, e `equipes.criada_por`, `chave_idempotencia` e `hash_requisicao` (único por `criada_por` e chave, para o `POST /equipes` idempotente). Detalhes em [Cadastro da equipe e dos integrantes](cadastro-equipe-integrantes.md).
