@@ -54,6 +54,7 @@ from app.schemas.avaliacao import NotaCriterio
 from app.schemas.avaliacao_tecnica import AvaliacaoTecnicaRascunho, AvaliacaoTecnicaResponse
 from app.services.avaliacao import calcular_nota
 from app.services.hackathon import STATUS_ENCERRADOS
+from app.services.resultado_final import exigir_resultado_final_aberto
 from app.validations.inscricao import como_utc
 
 
@@ -134,6 +135,8 @@ async def salvar(
         hackathon = await get_hackathon_para_atualizar(db, projeto.hackathon_id)
         if hackathon.status in STATUS_ENCERRADOS:
             avaliacao_tecnica_encerrada()
+        # BE-S6-12: o resultado final homologado congela as avaliações técnicas da edição
+        await exigir_resultado_final_aberto(db, hackathon.id)
         marco = await ultimo_marco(db, hackathon.id, TipoMarcoMentoria.FINAL)
         if marco is None or datetime.now(UTC) <= como_utc(marco.data_limite):
             raise HTTPException(409, "A avaliação técnica começa após o prazo final de submissão.")

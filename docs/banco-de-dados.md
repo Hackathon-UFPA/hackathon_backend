@@ -2,6 +2,8 @@
 
 # Banco de dados
 
+BE-S6-12: `V202612031300__homologacao_resultado_final.sql` adiciona `RESULTADO_FINAL` a `tipo_notificacao`, o tipo `situacao_resultado_final` e as tabelas `homologacoes_resultado_final` (única por hackathon, com autor, data, pesos, `divulgar_posicoes` e totais) e `resultados_projeto_final` (retrato por projeto, com trilha, posição, notas e pareceres anônimos em jsonb). Triggers impedem `UPDATE` nas duas. Detalhes em [Resultado final](resultado-final.md).
+
 BE-S6-11 usa `V202611271000__pesos_nota_final.sql` para adicionar os pesos (`numeric(5,2)`, sem padrão) e `nota_final_visivel_equipes` (padrão `false`). `V202612011000__integridade_pesos_nota_final.sql` exige que os pesos sejam ambos nulos ou ambos preenchidos, entre 0 e 100 e com soma 100. A visibilidade exige os dois pesos, e o serviço trava alterações após o início da avaliação. Detalhes em [Nota final](nota-final.md).
 
 BE-S6-05: `V202611261200__chat_mentoria.sql` adiciona `mensagens_chat_mentoria` (só inserção, com `seq` como cursor e lock por equipe no envio) e `leituras_chat_mentoria` (ponteiro de leitura por usuário e equipe). Detalhes em [Chat da mentoria](chat-mentoria.md).

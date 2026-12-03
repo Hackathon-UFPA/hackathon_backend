@@ -122,6 +122,13 @@ class ClassificacaoProjetoFinal(StrEnum):
     NAO_APROVADO = "NAO_APROVADO"
 
 
+class SituacaoResultadoFinal(StrEnum):
+    """Situação de um projeto no resultado final homologado (BE-S6-12)."""
+
+    CLASSIFICADO = "CLASSIFICADO"  # entrou em uma trilha, com posição
+    NAO_APROVADO = "NAO_APROVADO"  # classificação técnica consolidada NAO_APROVADO
+
+
 class CanalNotificacao(StrEnum):
     PLATAFORMA = "PLATAFORMA"
     EMAIL = "EMAIL"  # reservado: depende da decisão Q16 e da infraestrutura de e-mail
@@ -145,6 +152,7 @@ class TipoNotificacao(StrEnum):
     MENTOR = "MENTOR"
     CHAT = "CHAT"  # nunca gera e-mail (RN32)
     PRAZO = "PRAZO"
+    RESULTADO_FINAL = "RESULTADO_FINAL"  # resultado técnico definitivo (BE-S6-12)
 
 
 class TipoOrganizacao(StrEnum):

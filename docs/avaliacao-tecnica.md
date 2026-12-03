@@ -151,7 +151,8 @@ Exemplo de corpo para salvar rascunho ou enviar:
 - **Imutabilidade.** Enviada, qualquer nova gravação responde 409. No banco, triggers impedem
   alterar ou apagar a avaliação enviada e incluir, alterar ou remover suas notas.
 - **Sigilo.** Não existe rota para ler a avaliação de outro avaliador. As avaliações enviadas
-  alimentam o ranking da BE-S6-11; a divulgação fica para a BE-S6-12.
+  alimentam o ranking da BE-S6-11. A [BE-S6-12](resultado-final.md) divulga os pareceres
+  só à própria equipe, sem identificar o avaliador.
 - **Pesos da nota final.** A primeira avaliação técnica salva, mesmo rascunho, trava os pesos da
   nota final (BE-S6-11).
 - **Concorrência.** Salvar e enviar travam a linha do hackathon (a mesma trava da distribuição e
@@ -195,8 +196,9 @@ Exemplo de corpo para salvar rascunho ou enviar:
 
 - A substituição de avaliador inelegível com avaliação definitiva retorna 409. A edição
   precisa de regularização administrativa com regra aprovada para tratar esse histórico.
-  Quando houver homologação definitiva do ranking, a substituição deverá consultar esse
-  estado sob a mesma trava da edição.
+  Depois da homologação definitiva do resultado final ([BE-S6-12](resultado-final.md)), a
+  substituição, a distribuição, a redistribuição, o registro de conflito e a avaliação
+  respondem 409, conferidos sob a mesma trava da edição.
 - **Q07.** A regra definitiva de classificação do projeto ainda depende do Squad 1. O
   ranking usa provisoriamente a maioria absoluta e mantém pendente a divergência sem
   maioria. Consulte [Nota final](nota-final.md#integração-com-a-be-s6-10).

@@ -165,13 +165,15 @@ def montar_trilhas(projetos: list[ProjetoPontuado]) -> list[Trilha]:
 
 
 @dataclass
-class _Consolidado:
+class RankingConsolidado:
     homologado: bool
     projetos: list[ProjetoPontuado]
     pendencias: list[PendenciaNotaFinalResponse]
 
 
-async def _calcular(db: AsyncSession, hackathon: Hackathon) -> _Consolidado:
+async def consolidar_ranking(db: AsyncSession, hackathon: Hackathon) -> RankingConsolidado:
+    """Pontua os projetos aprovados e lista as pendências. Também é a base da homologação do
+    resultado final (BE-S6-12), que só grava o retrato quando não há nenhuma pendência."""
     pendencias: list[PendenciaNotaFinalResponse] = []
     pesos_ok = (
         hackathon.peso_comite_cientifico is not None and hackathon.peso_comite_tecnico is not None
@@ -192,7 +194,7 @@ async def _calcular(db: AsyncSession, hackathon: Hackathon) -> _Consolidado:
             )
         )
     if homologacao is None or not pesos_ok:
-        return _Consolidado(homologacao is not None, [], pendencias)
+        return RankingConsolidado(homologacao is not None, [], pendencias)
 
     projetos = await listar_projetos_aprovados(db, homologacao.id)
     tecnicas = await listar_notas_tecnicas(db, hackathon.id)
@@ -227,7 +229,7 @@ async def _calcular(db: AsyncSession, hackathon: Hackathon) -> _Consolidado:
                 codigo=codigo, mensagem=mensagem, submissao_id=projeto.submissao_id
             )
         )
-    return _Consolidado(True, pontuados, pendencias)
+    return RankingConsolidado(True, pontuados, pendencias)
 
 
 def _composicao(
@@ -307,7 +309,7 @@ async def consultar_ranking(db: AsyncSession, hackathon_id: UUID) -> RankingResp
     """RF50: ranking por trilha com a composição de cada nota. Visão do Organizador: traz as
     médias de cada comitê, nunca a nota nem a identidade de cada avaliador."""
     hackathon = await _hackathon_ou_404(db, hackathon_id)
-    consolidado = await _calcular(db, hackathon)
+    consolidado = await consolidar_ranking(db, hackathon)
     peso_c, peso_t = hackathon.peso_comite_cientifico, hackathon.peso_comite_tecnico
 
     def projeto_response(pontuado: ProjetoPontuado) -> ProjetoRankingResponse:
@@ -361,7 +363,7 @@ async def definir_visibilidade(
         if visivel:
             if hackathon.peso_comite_cientifico is None or hackathon.peso_comite_tecnico is None:
                 pesos_nao_configurados()
-            consolidado = await _calcular(db, hackathon)
+            consolidado = await consolidar_ranking(db, hackathon)
             if consolidado.pendencias:
                 publicacao_com_pendencias(len(consolidado.pendencias))
         hackathon.nota_final_visivel_equipes = visivel
@@ -391,7 +393,7 @@ async def consultar_nota_final_da_equipe(
     hackathon = await _hackathon_ou_404(db, equipe.hackathon_id)
     if not hackathon.nota_final_visivel_equipes:
         return oculta
-    consolidado = await _calcular(db, hackathon)
+    consolidado = await consolidar_ranking(db, hackathon)
     if consolidado.pendencias:
         return oculta
     for pontuado in consolidado.projetos:

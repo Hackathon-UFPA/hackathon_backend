@@ -142,9 +142,12 @@ Isolamento entre organizações: as rotas do Organizador usam `gestor_do_hackath
 
 - **Retrato imutável do ranking.** O ranking é calculado na hora com a nota científica
   homologada, pesos travados e avaliações técnicas enviadas e elegíveis no momento da
-  consulta. A homologação definitiva da nota final depende de registrar um retrato do ranking.
-- **Divulgação pública.** Não há rota pública do ranking.
-- **Notificação.** Nada é notificado: por decisão de 05/11, o chat só notifica dentro da plataforma e esta tarefa não tem produtor de notificação.
+  consulta. O retrato definitivo é gravado pela homologação do resultado final
+  ([BE-S6-12](resultado-final.md)).
+- **Divulgação pública.** Não há rota pública do ranking. A lista pública dos classificados
+  por trilha, sem notas, é a do [resultado final](resultado-final.md#divulgação-pública).
+- **Notificação.** Esta rota não notifica nada. O aviso às equipes sai na homologação do
+  [resultado final](resultado-final.md#aviso-às-equipes-central-de-notificações), só na central in-app.
 
 ## Migration
 

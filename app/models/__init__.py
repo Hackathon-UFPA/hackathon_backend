@@ -46,6 +46,7 @@ from .notificacao import Notificacao, NotificacaoResultado
 from .organizacao import Organizacao
 from .protocolo import Protocolo
 from .resultado import HomologacaoResultado, ResultadoProposta
+from .resultado_final import HomologacaoResultadoFinal, ResultadoProjetoFinal
 from .rubrica import Rubrica
 from .sessao_treinamento import SessaoTreinamento
 from .submissao import Submissao
@@ -80,6 +81,7 @@ __all__ = [
     "EventoNotificacaoMentoria",
     "Hackathon",
     "HomologacaoResultado",
+    "HomologacaoResultadoFinal",
     "LeituraChatMentoria",
     "MarcoMentoria",
     "MaterialTreinamento",
@@ -92,6 +94,7 @@ __all__ = [
     "Organizacao",
     "Protocolo",
     "ResultadoProposta",
+    "ResultadoProjetoFinal",
     "Rubrica",
     "SessaoTreinamento",
     "Submissao",
