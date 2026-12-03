@@ -35,6 +35,9 @@ from app.views.regulamento import router as regulamento
 from app.views.resultado import router_admin as resultado_admin
 from app.views.resultado import router_equipe as resultado_equipe
 from app.views.resultado import router_publico as resultado_publico
+from app.views.resultado_final import router_admin as resultado_final_admin
+from app.views.resultado_final import router_equipe as resultado_final_equipe
+from app.views.resultado_final import router_publico as resultado_final_publico
 from app.views.rubrica import router as rubrica
 from app.views.submissao import router as submissoes
 from app.views.submissao import router_proposta
@@ -90,4 +93,7 @@ router.include_router(resultado_publico)
 router.include_router(resultado_equipe)
 router.include_router(nota_final_admin)
 router.include_router(nota_final_equipe)
+router.include_router(resultado_final_admin)
+router.include_router(resultado_final_publico)
+router.include_router(resultado_final_equipe)
 router.include_router(notificacoes)

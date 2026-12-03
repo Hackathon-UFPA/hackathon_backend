@@ -54,12 +54,22 @@ type ClassificacaoTecnica = TrilhaTecnica | Literal["NAO_APROVADO"]
 
 
 @dataclass(frozen=True)
+class ParecerTecnico:
+    """Parecer de uma avaliação técnica válida, sem o avaliador e sem a nota individual."""
+
+    parecer: str
+    classificacao: ClassificacaoProjetoFinal
+
+
+@dataclass(frozen=True)
 class NotasTecnicas:
     """Insumos técnicos de um projeto final, com classificação já consolidada quando disponível."""
 
     designados: int = 0
     notas: list[Decimal] = field(default_factory=list)
     classificacao: ClassificacaoTecnica | None = None
+    # Mesmas avaliações de `notas`, em ordem estável que não revela o avaliador (BE-S6-12)
+    pareceres: list[ParecerTecnico] = field(default_factory=list)
 
 
 async def listar_projetos_aprovados(
@@ -131,8 +141,10 @@ async def listar_notas_tecnicas(db: AsyncSession, hackathon_id: UUID) -> dict[UU
         select(
             designacao.submissao_id,
             Hackathon.avaliadores_por_projeto_final,
+            AvaliacaoTecnica.id,
             AvaliacaoTecnica.nota_final,
             AvaliacaoTecnica.classificacao,
+            AvaliacaoTecnica.parecer,
         ),
         hackathon_id,
     ).outerjoin(
@@ -146,26 +158,31 @@ async def listar_notas_tecnicas(db: AsyncSession, hackathon_id: UUID) -> dict[UU
     )
     designados: Counter[UUID] = Counter()
     vagas: dict[UUID, int] = {}
-    enviadas: dict[UUID, list[tuple[Decimal, ClassificacaoProjetoFinal]]] = defaultdict(list)
-    for submissao_id, quantidade, nota, classificacao in (await db.exec(consulta)).all():
+    enviadas: dict[UUID, list[tuple[str, Decimal, ClassificacaoProjetoFinal, str]]] = defaultdict(
+        list
+    )
+    linhas = (await db.exec(consulta)).all()
+    for submissao_id, quantidade, avaliacao_id, nota, classificacao, parecer in linhas:
         if quantidade is None:
             continue
         designados[submissao_id] += 1
         vagas[submissao_id] = quantidade
         if nota is not None and classificacao is not None:
-            enviadas[submissao_id].append((nota, classificacao))
+            enviadas[submissao_id].append((str(avaliacao_id), nota, classificacao, parecer or ""))
 
     resultado: dict[UUID, NotasTecnicas] = {}
     for submissao_id, quantidade_designada in designados.items():
-        avaliacoes = enviadas.get(submissao_id, [])
+        # Ordem pelo id da avaliação: estável e sem relação com quem avaliou
+        avaliacoes = sorted(enviadas.get(submissao_id, []))
         total = max(quantidade_designada, vagas[submissao_id])
         completa = total > 0 and len(avaliacoes) == total
         resultado[submissao_id] = NotasTecnicas(
             designados=total,
-            notas=[nota for nota, _ in avaliacoes],
+            notas=[nota for _, nota, _, _ in avaliacoes],
             classificacao=(
-                consolidar_classificacao([c for _, c in avaliacoes]) if completa else None
+                consolidar_classificacao([c for _, _, c, _ in avaliacoes]) if completa else None
             ),
+            pareceres=[ParecerTecnico(parecer, c) for _, _, c, parecer in avaliacoes],
         )
     return resultado
 

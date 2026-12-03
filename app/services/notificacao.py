@@ -15,7 +15,12 @@ from uuid import UUID
 from fastapi.encoders import jsonable_encoder
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import CanalNotificacao, StatusEnvioNotificacao, TipoNotificacao
+from app.const.enums import (
+    CanalNotificacao,
+    SituacaoResultadoFinal,
+    StatusEnvioNotificacao,
+    TipoNotificacao,
+)
 from app.controllers.membro_equipe import listar_membros
 from app.controllers.notificacao import (
     adicionar_notificacoes,
@@ -29,7 +34,12 @@ from app.controllers.notificacao import (
 )
 from app.controllers.resultado import listar_pareceres
 from app.exceptions.notificacao import notificacao_nao_encontrada
-from app.models import Notificacao, NotificacaoResultado, ResultadoProposta
+from app.models import (
+    Notificacao,
+    NotificacaoResultado,
+    ResultadoProjetoFinal,
+    ResultadoProposta,
+)
 from app.schemas.notificacao import (
     NotificacaoGenericaResponse,
     NotificacaoResultadoResponse,
@@ -39,6 +49,7 @@ from app.schemas.resultado import ParecerResponse
 logger = logging.getLogger(__name__)
 
 TITULO_RESULTADO = "Resultado do hackathon"
+TITULO_RESULTADO_FINAL = "Resultado final do hackathon"
 
 
 async def notificar(
@@ -66,10 +77,11 @@ async def notificar(
     Um aviso não derruba a ação principal: se a gravação falhar, o erro vai para o log, nada é
     gravado (a escrita roda num savepoint, então a transação de quem chamou segue válida) e o
     retorno é None. Para o tipo CHAT (e qualquer outro) esta função nunca enfileira e-mail.
-    O tipo RESULTADO não passa por aqui: é criado junto da homologação (RF33).
+    Os tipos RESULTADO e RESULTADO_FINAL não passam por aqui: são criados junto da homologação
+    (RF33, BE-S6-12), sem savepoint, para a homologação não existir sem o aviso.
     """
-    if tipo == TipoNotificacao.RESULTADO:
-        raise ValueError("O aviso de resultado é criado pela homologação (RF33).")
+    if tipo in (TipoNotificacao.RESULTADO, TipoNotificacao.RESULTADO_FINAL):
+        raise ValueError("O aviso de resultado é criado pela homologação (RF33, BE-S6-12).")
     if (referencia_tipo is None) != (referencia_id is None):
         raise ValueError("Informe o tipo e o id da referência juntos, ou nenhum dos dois.")
     destinatarios = list(dict.fromkeys(usuario_ids))
@@ -171,6 +183,59 @@ async def criar_notificacoes_do_resultado(
     # Sem savepoint de propósito: o resultado é atômico com a homologação.
     adicionar_notificacoes_centrais(db, centrais)
     return len(notificacoes)
+
+
+def _mensagem_final(resultado: ResultadoProjetoFinal, divulgar_posicoes: bool) -> str:
+    titulo = f" '{resultado.titulo}'" if resultado.titulo else ""
+    if resultado.situacao == SituacaoResultadoFinal.CLASSIFICADO:
+        posicao = f", em {resultado.posicao}º lugar" if divulgar_posicoes else ""
+        situacao = f"foi classificado na trilha {resultado.trilha_titulo}{posicao}"
+    else:
+        situacao = "não foi aprovado na avaliação técnica"
+    return (
+        f"O resultado final do hackathon foi homologado: o projeto{titulo} da equipe {situacao}. "
+        f"Consulte a nota e o parecer em GET /equipes/{resultado.equipe_id}/resultado-final."
+    )
+
+
+async def criar_notificacoes_do_resultado_final(
+    db: AsyncSession, resultados: list[ResultadoProjetoFinal], *, divulgar_posicoes: bool
+) -> int:
+    """BE-S6-12: um aviso na central por integrante de cada equipe do resultado final,
+    classificada ou não. Chamada na transação da homologação e sem savepoint: se não for
+    possível avisar, a homologação inteira é desfeita. O aviso leva trilha e situação; nota e
+    pareceres ficam só no painel privado da equipe. Devolve quantos avisos criou."""
+    avisos: list[Notificacao] = []
+    for resultado in resultados:
+        mensagem = _mensagem_final(resultado, divulgar_posicoes)
+        dados = jsonable_encoder(
+            {
+                "hackathon_id": resultado.hackathon_id,
+                "equipe_id": resultado.equipe_id,
+                "submissao_id": resultado.submissao_id,
+                "situacao": resultado.situacao,
+                "trilha_codigo": resultado.trilha_codigo,
+                "trilha_titulo": resultado.trilha_titulo,
+                "posicao": resultado.posicao if divulgar_posicoes else None,
+            }
+        )
+        for membro in await listar_membros(db, resultado.equipe_id):
+            avisos.append(
+                Notificacao(
+                    usuario_id=membro.usuario_id,
+                    tipo=TipoNotificacao.RESULTADO_FINAL,
+                    titulo=TITULO_RESULTADO_FINAL,
+                    mensagem=mensagem,
+                    dados=dados,
+                    referencia_tipo="HOMOLOGACAO_RESULTADO_FINAL",
+                    referencia_id=resultado.homologacao_id,
+                    chave_idempotencia=(
+                        f"resultado_final:{resultado.homologacao_id}:{resultado.equipe_id}"
+                    ),
+                )
+            )
+    adicionar_notificacoes_centrais(db, avisos)
+    return len(avisos)
 
 
 async def pareceres_da_proposta(db: AsyncSession, submissao_id: UUID) -> list[ParecerResponse]:

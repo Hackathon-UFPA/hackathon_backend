@@ -81,6 +81,7 @@ from app.schemas.designacao_projeto_final import (
 )
 from app.services.hackathon import STATUS_ENCERRADOS, validar_alteracao_da_quantidade_tecnica
 from app.services.mentoria import artefatos_submissao_final
+from app.services.resultado_final import exigir_resultado_final_aberto
 
 
 async def _hackathon_travado(db: AsyncSession, hackathon_id: UUID) -> Hackathon:
@@ -90,6 +91,8 @@ async def _hackathon_travado(db: AsyncSession, hackathon_id: UUID) -> Hackathon:
         hackathon_nao_encontrado()
     if hackathon.status in STATUS_ENCERRADOS:
         hackathon_encerrado()
+    # BE-S6-12: depois da homologação definitiva, designações e conflitos não mudam mais
+    await exigir_resultado_final_aberto(db, hackathon.id)
     return hackathon
 
 
