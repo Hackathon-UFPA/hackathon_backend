@@ -20,6 +20,7 @@ from app.models import (
     Submissao,
     SubmissaoFinal,
     Usuario,
+    VerificacaoRepositorio,
     VersaoSubmissaoFinal,
 )
 
@@ -251,6 +252,9 @@ def _consulta_projetos_com_artefatos(consulta, avaliador_id: UUID):
         _consulta_projetos_designados(consulta, avaliador_id)
         .outerjoin(SubmissaoFinal, _vinculo_submissao_final_validada())
         .outerjoin(VersaoSubmissaoFinal, VersaoSubmissaoFinal.id == _versao_pertinente())
+        .outerjoin(
+            VerificacaoRepositorio, VerificacaoRepositorio.versao_id == VersaoSubmissaoFinal.id
+        )
         .options(defer(VersaoSubmissaoFinal.relatorio_pdf, raiseload=True))
     )
 
@@ -269,14 +273,15 @@ def _versao_pertinente():
 
 async def listar_projetos_designados(db: AsyncSession, avaliador_id: UUID):
     consulta = _consulta_projetos_com_artefatos(
-        select(Submissao, VersaoSubmissaoFinal), avaliador_id
+        select(Submissao, VersaoSubmissaoFinal, VerificacaoRepositorio), avaliador_id
     ).order_by(col(Submissao.enviado_em), col(Submissao.id))
     return list((await db.exec(consulta)).all())
 
 
 async def get_projeto_designado(db: AsyncSession, submissao_id: UUID, avaliador_id: UUID):
     consulta = _consulta_projetos_com_artefatos(
-        select(Submissao, VersaoSubmissaoFinal, DesignacaoProjetoFinal.id), avaliador_id
+        select(Submissao, VersaoSubmissaoFinal, DesignacaoProjetoFinal.id, VerificacaoRepositorio),
+        avaliador_id,
     ).where(Submissao.id == submissao_id)
     return (await db.exec(consulta)).first()
 

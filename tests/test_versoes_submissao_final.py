@@ -1,5 +1,6 @@
 """BE-S6-08: versões, concorrência, isolamento e validação sem rede externa."""
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
@@ -10,14 +11,28 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from pypdf import PdfWriter
+from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
+from app.const.config import settings
+from app.db.db import async_engine
 from app.services import mentoria
 from tests.conftest import limpar_versoes_finais
 from tests.test_atribuicoes_mentor import headers, s
 from tests.test_painel_mentor import acompanhar, calendario, organizacao
 
 __all__ = ["s", "calendario", "organizacao"]
+
+INSERIR_COPIA = """
+    INSERT INTO versoes_submissao_final(
+        entrega_id, submissao_id, numero, repositorio_url, repositorio_validado_em,
+        relatorio_pdf, enviado_por, enviado_em, data_limite_no_envio, conteudo_hash
+    ) SELECT entrega_id, submissao_id, numero + 1, repositorio_url, repositorio_validado_em,
+             relatorio_pdf, enviado_por, enviado_em, data_limite_no_envio, conteudo_hash
+      FROM versoes_submissao_final WHERE id=:v RETURNING id
+"""
 
 
 def pdf(largura=100):
@@ -73,7 +88,18 @@ def test_reenvio_preserva_identidade_historico_autoria_e_pdf(client, final, s, s
     assert v2["enviado_por"] == str(final.lider["id"])
     auth = headers(final.lider)
     assert client.get(final.url, headers=auth).json() == v2
-    historico = client.get(final.url + "/versoes", headers=auth).json()
+    consultas = []
+
+    def registrar(conn, cursor, statement, parameters, context, executemany):
+        consultas.append(statement)
+
+    event.listen(async_engine.sync_engine, "before_cursor_execute", registrar)
+    try:
+        historico = client.get(final.url + "/versoes", headers=auth).json()
+    finally:
+        event.remove(async_engine.sync_engine, "before_cursor_execute", registrar)
+    assert sum("verificacoes_repositorio_final" in consulta for consulta in consultas) == 1
+    assert all("versoes_submissao_final.relatorio_pdf" not in consulta for consulta in consultas)
     assert [v["numero_versao"] for v in historico] == [2, 1]
     assert len(client.get(final.url + "/versoes?limite=1&deslocamento=1", headers=auth).json()) == 1
     for versao, arquivo in ((v1, pdf()), (v2, pdf(200))):
@@ -164,8 +190,9 @@ def test_permissoes_e_acesso_cruzado(client, final, s):
     assert client.get(final.url + f"/versoes/{uuid4()}", headers=headers(colega)).status_code == 404
 
 
-def test_revalidacao_separada_com_cooldown_e_sem_mutar_historico(client, final, monkeypatch):
+def test_revalidacao_separada_com_cooldown_e_sem_mutar_historico(client, final, monkeypatch, sql):
     original = enviar(client, final).json()
+    anterior = sql("SELECT * FROM versoes_submissao_final WHERE id=:v", v=original["versao_id"])
     caminho = final.url + f"/versoes/{original['versao_id']}/revalidar-repositorio"
 
     async def restrito(url):
@@ -176,7 +203,16 @@ def test_revalidacao_separada_com_cooldown_e_sem_mutar_historico(client, final, 
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["estado"] == "INDISPONIVEL_RESTRITO"
     assert client.post(caminho, headers=headers(final.lider)).status_code == 429
-    assert client.get(final.url, headers=headers(final.lider)).json() == original
+    atual = client.get(final.url, headers=headers(final.lider)).json()
+    assert atual["repositorio"].pop("estado_revalidacao") == "INDISPONIVEL_RESTRITO"
+    assert atual["repositorio"].pop("revalidado_em") == resposta.json()["verificado_em"]
+    assert original["repositorio"].pop("estado_revalidacao") is None
+    assert original["repositorio"].pop("revalidado_em") is None
+    assert atual == original
+    assert (
+        sql("SELECT * FROM versoes_submissao_final WHERE id=:v", v=original["versao_id"])
+        == anterior
+    )
 
 
 def test_banco_impede_alterar_ou_apagar_versao(client, final, sql):
@@ -306,3 +342,112 @@ def test_revalidacao_registra_falha_temporaria(client, final, monkeypatch, sql):
         ]
         == "FALHA_TEMPORARIA"
     )
+
+
+@pytest.mark.parametrize("estado", ["ACESSIVEL", "INDISPONIVEL_RESTRITO", "FALHA_TEMPORARIA"])
+def test_consultas_expoem_ultima_revalidacao_da_versao_sem_github(
+    client, final, sql, monkeypatch, estado
+):
+    primeira = enviar(client, final).json()
+    segunda = enviar(client, final, reenvio=True).json()
+    auth = headers(final.lider)
+    assert primeira["repositorio"]["estado_revalidacao"] is None
+    assert primeira["repositorio"]["revalidado_em"] is None
+    versao_id = segunda["versao_id"]
+    sql(
+        "INSERT INTO verificacoes_repositorio_final VALUES (:v, now()-interval '2 minutes',"
+        " 'ACESSIVEL')",
+        v=versao_id,
+    )
+
+    async def validar(url):
+        if estado != "ACESSIVEL":
+            raise HTTPException(422 if estado == "INDISPONIVEL_RESTRITO" else 503, estado)
+
+    monkeypatch.setattr(mentoria, "validar_repositorio", validar)
+    resposta = client.post(final.url + f"/versoes/{versao_id}/revalidar-repositorio", headers=auth)
+    assert resposta.status_code == 200, resposta.text
+
+    async def nao_consultar(url):
+        pytest.fail("Consultas de leitura não podem acessar o GitHub")
+
+    monkeypatch.setattr(mentoria, "validar_repositorio", nao_consultar)
+    atual = client.get(final.url, headers=auth).json()
+    detalhe = client.get(final.url + f"/versoes/{versao_id}", headers=auth).json()
+    historico = client.get(final.url + "/versoes", headers=auth).json()
+    assert atual == detalhe == historico[0]
+    assert historico[1] == primeira
+    assert atual["repositorio"] == segunda["repositorio"] | {
+        "estado_revalidacao": estado,
+        "revalidado_em": resposta.json()["verificado_em"],
+    }
+    assert len(final.chamadas) == 2
+
+
+def test_banco_bloqueia_insercao_direta_apos_fixacao_e_preserva_versoes(client, final, sql):
+    primeira = enviar(client, final).json()
+    segunda = enviar(client, final, reenvio=True).json()
+    anteriores = sql(
+        "SELECT * FROM versoes_submissao_final WHERE entrega_id=:e ORDER BY numero",
+        e=primeira["id"],
+    )
+    sql(
+        "UPDATE submissoes_finais SET versao_avaliacao_id=:v WHERE entrega_id=:e",
+        v=segunda["versao_id"],
+        e=primeira["id"],
+    )
+    with pytest.raises(DBAPIError, match="versao_final_avaliacao_iniciada"):
+        sql(INSERIR_COPIA, v=segunda["versao_id"])
+    assert (
+        sql(
+            "SELECT * FROM versoes_submissao_final WHERE entrega_id=:e ORDER BY numero",
+            e=primeira["id"],
+        )
+        == anteriores
+    )
+
+
+@pytest.mark.parametrize("confirmar_fixacao", [True, False])
+def test_insercao_aguarda_fixacao_concorrente(client, final, sql, confirmar_fixacao):
+    versao = enviar(client, final).json()
+
+    async def verificar():
+        engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+        try:
+            async with engine.connect() as fixacao, engine.connect() as insercao:
+                await fixacao.execute(
+                    text("UPDATE submissoes_finais SET versao_avaliacao_id=:v WHERE entrega_id=:e"),
+                    {"v": versao["versao_id"], "e": versao["id"]},
+                )
+                pid = (await insercao.execute(text("SELECT pg_backend_pid()"))).scalar_one()
+                tarefa = asyncio.create_task(
+                    insercao.execute(text(INSERIR_COPIA), {"v": versao["versao_id"]})
+                )
+                try:
+                    async with asyncio.timeout(10):
+                        while not (
+                            await fixacao.execute(
+                                text("SELECT cardinality(pg_blocking_pids(:pid)) > 0"), {"pid": pid}
+                            )
+                        ).scalar_one():
+                            await asyncio.sleep(0.01)
+                    assert not tarefa.done()
+                    if confirmar_fixacao:
+                        await fixacao.commit()
+                        with pytest.raises(DBAPIError, match="versao_final_avaliacao_iniciada"):
+                            await tarefa
+                    else:
+                        await fixacao.rollback()
+                        assert (await tarefa).scalar_one() is not None
+                        await insercao.commit()
+                finally:
+                    await fixacao.rollback()
+                    await asyncio.gather(tarefa, return_exceptions=True)
+                    await insercao.rollback()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(verificar())
+    assert sql(
+        "SELECT count(*) AS n FROM versoes_submissao_final WHERE entrega_id=:e", e=versao["id"]
+    )[0]["n"] == (1 if confirmar_fixacao else 2)

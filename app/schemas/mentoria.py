@@ -78,6 +78,10 @@ class EntregaMentoriaResponse(BaseModel):
 class RepositorioFinalResponse(BaseModel):
     url: str
     validado_em: DataUtc
+    estado_revalidacao: Literal["ACESSIVEL", "INDISPONIVEL_RESTRITO", "FALHA_TEMPORARIA"] | None = (
+        None
+    )
+    revalidado_em: DataUtc | None = None
 
 
 class RelatorioFinalResponse(BaseModel):

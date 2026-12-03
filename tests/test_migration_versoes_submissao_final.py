@@ -3,6 +3,8 @@
 from pathlib import Path
 from uuid import uuid4
 
+import asyncpg
+import pytest
 from sqlalchemy import text
 
 from tests.test_migrations import rodar
@@ -53,6 +55,8 @@ def test_backfill_preserva_artefatos_datas_e_vincula_avaliacoes():
         """)
         migration = Path("migrations/V202612021200__versoes_submissao_final.sql")
         await driver.execute(migration.read_text(encoding="utf-8"))
+        complementar = Path("migrations/V202612031200__bloquear_versao_final_apos_fixacao.sql")
+        await driver.execute(complementar.read_text(encoding="utf-8"))
         linha = await driver.fetchrow("""
             SELECT v.*, a.versao_id = v.id AS avaliacao_correta,
                    s.versao_avaliacao_id = v.id AS fixada,
@@ -71,6 +75,19 @@ def test_backfill_preserva_artefatos_datas_e_vincula_avaliacoes():
         assert linha["repositorio_validado_em"].isoformat() == "2026-11-01T09:59:00+00:00"
         assert linha["avaliacao_correta"] and linha["fixada"] and linha["dados_preservados"]
         assert linha["protocolo"] is not None
+        assert linha["conteudo_hash"] == "legado"
+        with pytest.raises(asyncpg.CheckViolationError, match="versao_final_avaliacao_iniciada"):
+            async with conn.begin_nested():
+                await driver.execute("""
+                    INSERT INTO versoes_submissao_final(
+                        entrega_id, submissao_id, numero, repositorio_url, repositorio_validado_em,
+                        relatorio_pdf, enviado_por, enviado_em, data_limite_no_envio, conteudo_hash
+                    ) SELECT entrega_id, submissao_id, 2, repositorio_url, repositorio_validado_em,
+                             relatorio_pdf, enviado_por, enviado_em, data_limite_no_envio,
+                             conteudo_hash
+                      FROM versoes_submissao_final
+                """)
+        assert await driver.fetchval("SELECT count(*) FROM versoes_submissao_final") == 1
         assert (
             await driver.fetchval("""
             SELECT count(*) FROM information_schema.columns

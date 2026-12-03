@@ -15,6 +15,7 @@ from app.models import (
     ResultadoProposta,
     Submissao,
     SubmissaoFinal,
+    VerificacaoRepositorio,
     VersaoSubmissaoFinal,
 )
 
@@ -138,9 +139,12 @@ async def projetos_com_submissao_final(db: AsyncSession, hackathon_id: UUID) -> 
 
 async def get_submissao_final(db: AsyncSession, equipe_id: UUID):
     consulta = (
-        select(EntregaMentoria, VersaoSubmissaoFinal)
+        select(EntregaMentoria, VersaoSubmissaoFinal, VerificacaoRepositorio)
         .join(SubmissaoFinal, SubmissaoFinal.entrega_id == EntregaMentoria.id)
         .join(VersaoSubmissaoFinal, VersaoSubmissaoFinal.entrega_id == SubmissaoFinal.entrega_id)
+        .outerjoin(
+            VerificacaoRepositorio, VerificacaoRepositorio.versao_id == VersaoSubmissaoFinal.id
+        )
         .where(SubmissaoFinal.equipe_id == equipe_id)
         .order_by(col(VersaoSubmissaoFinal.numero).desc())
         .limit(1)
@@ -162,8 +166,11 @@ async def get_relatorio_final(db: AsyncSession, equipe_id: UUID) -> bytes | None
 
 async def versoes(db, equipe_id, *, versao_id=None, limite=50, deslocamento=0):
     consulta = (
-        select(EntregaMentoria, VersaoSubmissaoFinal)
+        select(EntregaMentoria, VersaoSubmissaoFinal, VerificacaoRepositorio)
         .join(VersaoSubmissaoFinal, VersaoSubmissaoFinal.entrega_id == EntregaMentoria.id)
+        .outerjoin(
+            VerificacaoRepositorio, VerificacaoRepositorio.versao_id == VersaoSubmissaoFinal.id
+        )
         .where(EntregaMentoria.equipe_id == equipe_id)
         .options(defer(VersaoSubmissaoFinal.relatorio_pdf, raiseload=True))
         .order_by(col(VersaoSubmissaoFinal.numero).desc())

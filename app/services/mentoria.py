@@ -294,14 +294,19 @@ async def registrar_entrega(
 
 
 def artefatos_submissao_final(
-    submissao: VersaoSubmissaoFinal, relatorio_url: str
+    submissao: VersaoSubmissaoFinal,
+    relatorio_url: str,
+    verificacao: VerificacaoRepositorio | None = None,
 ) -> ArtefatosSubmissaoFinalResponse:
     return ArtefatosSubmissaoFinalResponse(
         versao_id=submissao.id,
         numero_versao=submissao.numero,
         protocolo=submissao.protocolo,
         repositorio=RepositorioFinalResponse(
-            url=submissao.repositorio_url, validado_em=submissao.repositorio_validado_em
+            url=submissao.repositorio_url,
+            validado_em=submissao.repositorio_validado_em,
+            estado_revalidacao=verificacao.estado if verificacao else None,
+            revalidado_em=verificacao.verificado_em if verificacao else None,
         ),
         relatorio=RelatorioFinalResponse(
             url=relatorio_url, tamanho_bytes=submissao.relatorio_tamanho_bytes
@@ -310,11 +315,14 @@ def artefatos_submissao_final(
 
 
 def _resposta_submissao_final(
-    entrega: EntregaMentoria, submissao: VersaoSubmissaoFinal
+    entrega: EntregaMentoria,
+    submissao: VersaoSubmissaoFinal,
+    verificacao: VerificacaoRepositorio | None = None,
 ) -> SubmissaoFinalResponse:
     artefatos = artefatos_submissao_final(
         submissao,
         f"/equipes/{entrega.equipe_id}/mentoria/submissao-final/versoes/{submissao.id}/relatorio",
+        verificacao,
     )
     return SubmissaoFinalResponse(
         **artefatos.model_dump(),
@@ -494,7 +502,7 @@ async def baixar_relatorio_final(db: AsyncSession, usuario: Usuario, equipe_id: 
 async def listar_versoes(db, usuario, equipe_id, limite, deslocamento):
     await _autorizar_consulta_entregas(db, usuario, equipe_id, tecnica=True)
     linhas = await controller.versoes(db, equipe_id, limite=limite, deslocamento=deslocamento)
-    return [_resposta_submissao_final(entrega, versao) for entrega, versao in linhas]
+    return [_resposta_submissao_final(*linha) for linha in linhas]
 
 
 async def consultar_versao(db, usuario, equipe_id, versao_id):

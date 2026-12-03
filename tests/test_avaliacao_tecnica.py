@@ -6,8 +6,10 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import event
 from sqlalchemy.exc import DBAPIError
 
+from app.db.db import async_engine
 from tests.conftest import limpar_versoes_finais
 from tests.test_convites import com_token
 from tests.test_designacao_projetos_finais import CenarioTecnico
@@ -64,13 +66,26 @@ def test_avaliadores_fixam_ultima_versao_e_impedem_reabertura(client, tecnica, s
     assert resposta.status_code == 409, resposta.text
 
 
-def test_avaliador_designado_revalida_repositorio(client, tecnica, monkeypatch):
+@pytest.mark.parametrize("estado", ["ACESSIVEL", "INDISPONIVEL_RESTRITO", "FALHA_TEMPORARIA"])
+def test_avaliador_designado_revalida_repositorio(client, tecnica, monkeypatch, estado):
+    from fastapi import HTTPException
+
     from app.services import mentoria
 
     async def validar(url):
-        return None
+        if estado != "ACESSIVEL":
+            raise HTTPException(422 if estado == "INDISPONIVEL_RESTRITO" else 503, estado)
 
     monkeypatch.setattr(mentoria, "validar_repositorio", validar)
+    projeto_url = f"/comite-tecnico/projetos-finais/{tecnica.projeto_id}"
+    auth = com_token(tecnica.autor["id"])
+    consulta = client.get(projeto_url, headers=auth)
+    assert consulta.status_code == 200, consulta.text
+    original = consulta.json()["submissao_final"]
+    assert original["repositorio"]["estado_revalidacao"] is None
+    assert original["repositorio"]["revalidado_em"] is None
+    # A consulta técnica deve continuar usando a versão fixada para avaliação.
+    assert tecnica.salvar(client).status_code == 200
     equipe = tecnica.equipe_de[tecnica.projeto_id]
     caminho = (
         f"/equipes/{equipe}/mentoria/submissao-final/versoes/"
@@ -78,7 +93,33 @@ def test_avaliador_designado_revalida_repositorio(client, tecnica, monkeypatch):
     )
     resposta = client.post(caminho, headers=com_token(tecnica.autor["id"]))
     assert resposta.status_code == 200, resposta.text
-    assert resposta.json()["estado"] == "ACESSIVEL"
+    assert resposta.json()["estado"] == estado
+
+    async def nao_consultar(url):
+        pytest.fail("Consultas de projeto técnico não podem acessar o GitHub")
+
+    monkeypatch.setattr(mentoria, "validar_repositorio", nao_consultar)
+    detalhe = client.get(projeto_url, headers=auth).json()["submissao_final"]
+    consultas = []
+
+    def registrar(conn, cursor, statement, parameters, context, executemany):
+        consultas.append(statement)
+
+    event.listen(async_engine.sync_engine, "before_cursor_execute", registrar)
+    try:
+        lista = client.get("/comite-tecnico/projetos-finais", headers=auth).json()
+    finally:
+        event.remove(async_engine.sync_engine, "before_cursor_execute", registrar)
+    assert sum("verificacoes_repositorio_final" in consulta for consulta in consultas) == 1
+    assert all("versoes_submissao_final.relatorio_pdf" not in consulta for consulta in consultas)
+    assert lista[0]["submissao_final"] == detalhe
+    assert detalhe == original | {
+        "repositorio": original["repositorio"]
+        | {
+            "estado_revalidacao": estado,
+            "revalidado_em": resposta.json()["verificado_em"],
+        }
+    }
 
 
 def test_reenvio_bloqueado_mesmo_com_prazo_reaberto_fora_da_api(client, tecnica, sql):
@@ -90,10 +131,13 @@ def test_reenvio_bloqueado_mesmo_com_prazo_reaberto_fora_da_api(client, tecnica,
         m=tecnica.marco_id,
     )
     sql(
-        "UPDATE hackathon SET treinamento_concluido_em=now()-interval '10 days' WHERE id=:h",
+        "UPDATE hackathon SET treinamento_concluido_em=now()-interval '10 days',"
+        " treinamento_concluido_por=:u, data_inicio=now()-interval '20 days' WHERE id=:h",
         h=tecnica.hackathon_id,
+        u=tecnica.organizador["id"],
     )
     equipe = tecnica.equipe_de[tecnica.projeto_id]
+    sql("UPDATE equipes SET situacao='HOMOLOGADA' WHERE id=:e", e=equipe)
     resposta = client.post(
         f"/equipes/{equipe}/mentoria/submissao-final/reenviar",
         params={"repositorio_url": "https://github.com/equipe/projeto"},

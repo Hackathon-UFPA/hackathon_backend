@@ -108,7 +108,7 @@ async def consultar(
     designado = await get_projeto_designado(db, submissao_id, avaliador.id)
     if designado is None:
         projeto_final_nao_encontrado()
-    _, _, designacao_id = designado
+    _, _, designacao_id, _ = designado
     avaliacao = await get_minha_avaliacao_tecnica(db, designacao_id)
     if avaliacao is None:
         avaliacao_tecnica_nao_encontrada()
@@ -141,7 +141,7 @@ async def salvar(
         designado = await get_projeto_designado(db, submissao_id, avaliador.id)
         if designado is None:
             projeto_final_nao_encontrado()
-        projeto, submissao_final, designacao_id = designado
+        projeto, submissao_final, designacao_id, _ = designado
         if submissao_final is None:
             projeto_sem_submissao_final()
 
