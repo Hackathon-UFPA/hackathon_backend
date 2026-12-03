@@ -36,6 +36,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Atribuição de mentores](docs/atribuicao-mentores.md): equipes aprovadas, capacidade, histórico e notificações (BE-S5-11)
 - [Banco de dados](docs/banco-de-dados.md): tabelas, enums e migrations
 - [Guia de desenvolvimento](docs/desenvolvimento.md): como criar rotas, comandos e CI/CD
+- [Documentação da suíte de testes](docs/analise-de-testes.md): inventário dos testes existentes e novos, resultados da execução e recomendações de qualidade
 
 Com a API no ar, a documentação interativa das rotas fica em `http://localhost:8000/docs`.
 
