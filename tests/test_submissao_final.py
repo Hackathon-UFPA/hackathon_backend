@@ -100,9 +100,12 @@ def test_recusa_url_que_nao_identifica_diretamente_um_repositorio(entrada):
 def test_limites_de_tamanho_do_dono_e_repositorio():
     dono_no_limite = "a" * 39
     repositorio_no_limite = "b" * 100
-    assert validacao.normalizar_repositorio(
-        f"https://github.com/{dono_no_limite}/{repositorio_no_limite}"
-    ) == f"https://github.com/{dono_no_limite}/{repositorio_no_limite}"
+    assert (
+        validacao.normalizar_repositorio(
+            f"https://github.com/{dono_no_limite}/{repositorio_no_limite}"
+        )
+        == f"https://github.com/{dono_no_limite}/{repositorio_no_limite}"
+    )
 
     with pytest.raises(ValueError):
         validacao.normalizar_repositorio(f"https://github.com/{'a' * 40}/repo")
@@ -345,9 +348,7 @@ def test_limite_de_bytes_e_cumulativo_e_inclusivo(monkeypatch):
 
     with pytest.raises(HTTPException) as erro:
         executar(
-            validacao.ler_relatorio_pdf(
-                fluxo_bytes([pdf[:10], pdf[10:], b"x"]), "application/pdf"
-            )
+            validacao.ler_relatorio_pdf(fluxo_bytes([pdf[:10], pdf[10:], b"x"]), "application/pdf")
         )
     assert erro.value.status_code == 413
 
@@ -397,9 +398,7 @@ def enviar_submissao(
     )
 
 
-def test_api_registra_submissao_final_e_persiste_artefatos(
-    client, cenario_submissao_final, sql
-):
+def test_api_registra_submissao_final_e_persiste_artefatos(client, cenario_submissao_final, sql):
     cenario = cenario_submissao_final
 
     resposta = enviar_submissao(client, cenario)
@@ -435,15 +434,14 @@ def test_api_impede_uma_segunda_submissao_final(client, cenario_submissao_final,
 
     assert primeira.status_code == 201, primeira.text
     assert segunda.status_code == 409, segunda.text
-    assert len(
-        sql("SELECT entrega_id FROM submissoes_finais WHERE equipe_id=:e", e=cenario.equipe_id)
-    ) == 1
+    assert (
+        len(sql("SELECT entrega_id FROM submissoes_finais WHERE equipe_id=:e", e=cenario.equipe_id))
+        == 1
+    )
     cenario.validar_repositorio.assert_awaited_once()
 
 
-def test_envios_concorrentes_nao_criam_duas_submissoes_finais(
-    client, cenario_submissao_final, sql
-):
+def test_envios_concorrentes_nao_criam_duas_submissoes_finais(client, cenario_submissao_final, sql):
     cenario = cenario_submissao_final
     barreira = Barrier(2)
 
@@ -455,9 +453,10 @@ def test_envios_concorrentes_nao_criam_duas_submissoes_finais(
         respostas = list(pool.map(lambda _: disparar(), range(2)))
 
     assert sorted(resposta.status_code for resposta in respostas) == [201, 409]
-    assert len(
-        sql("SELECT entrega_id FROM submissoes_finais WHERE equipe_id=:e", e=cenario.equipe_id)
-    ) == 1
+    assert (
+        len(sql("SELECT entrega_id FROM submissoes_finais WHERE equipe_id=:e", e=cenario.equipe_id))
+        == 1
+    )
     cenario.validar_repositorio.assert_awaited_once()
 
 
@@ -475,18 +474,14 @@ def test_api_nao_persiste_pdf_ilegivel_nem_consulta_github(client, cenario_submi
 def test_api_recusa_content_type_incorreto_sem_gravar(client, cenario_submissao_final, sql):
     cenario = cenario_submissao_final
 
-    resposta = enviar_submissao(
-        client, cenario, content_type="application/octet-stream"
-    )
+    resposta = enviar_submissao(client, cenario, content_type="application/octet-stream")
 
     assert resposta.status_code == 415, resposta.text
     assert sql("SELECT 1 FROM submissoes_finais WHERE equipe_id=:e", e=cenario.equipe_id) == []
     assert cenario.validar_repositorio.await_count == 0
 
 
-def test_api_recusa_url_que_nao_e_de_repositorio_direto(
-    client, cenario_submissao_final, sql
-):
+def test_api_recusa_url_que_nao_e_de_repositorio_direto(client, cenario_submissao_final, sql):
     cenario = cenario_submissao_final
     resposta = client.post(
         f"/equipes/{cenario.equipe_id}/mentoria/submissao-final",
