@@ -15,6 +15,7 @@ from pypdf import PdfWriter
 
 from app.services import mentoria as servico_mentoria
 from app.validations import submissao_final as validacao
+from tests.conftest import limpar_versoes_finais
 from tests.test_atribuicoes_mentor import headers, s
 from tests.test_painel_mentor import calendario
 
@@ -384,6 +385,7 @@ def cenario_submissao_final(client, s, calendario, sql, usuario_no_banco, monkey
     )
     yield cenario
     # A submissão referencia a entrega; remova-a antes do teardown do calendário.
+    limpar_versoes_finais(s.h)
     sql("DELETE FROM submissoes_finais WHERE hackathon_id=:h", h=s.h)
 
 
@@ -413,14 +415,14 @@ def test_api_registra_submissao_final_e_persiste_artefatos(client, cenario_submi
     assert dados["marco_id"] == str(cenario.marco_id)
     assert dados["enviado_por"] == str(cenario.lider["id"])
     assert dados["relatorio"]["url"] == (
-        f"/equipes/{cenario.equipe_id}/mentoria/submissao-final/relatorio"
+        f"/equipes/{cenario.equipe_id}/mentoria/submissao-final/versoes/{dados['versao_id']}/relatorio"
     )
     cenario.validar_repositorio.assert_awaited_once_with("https://github.com/ufpa/hackathon")
 
     [linha] = sql(
         "SELECT repositorio_url, relatorio_tamanho_bytes, octet_length(relatorio_pdf) AS bytes"
-        " FROM submissoes_finais WHERE equipe_id=:e",
-        e=cenario.equipe_id,
+        " FROM versoes_submissao_final WHERE id=:v",
+        v=dados["versao_id"],
     )
     assert linha["repositorio_url"] == "https://github.com/ufpa/hackathon"
     assert linha["relatorio_tamanho_bytes"] == len(cenario.pdf)

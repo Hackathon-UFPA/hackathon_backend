@@ -67,8 +67,9 @@ from app.models import (
     Hackathon,
     ResultadoProposta,
     Submissao,
-    SubmissaoFinal,
     Usuario,
+    VerificacaoRepositorio,
+    VersaoSubmissaoFinal,
 )
 from app.schemas.designacao_projeto_final import (
     AvaliadorTecnicoDesignadoResponse,
@@ -410,12 +411,14 @@ async def consultar_conflitos(db: AsyncSession, hackathon_id: UUID) -> list[Conf
 
 
 def _resposta_projeto_designado(
-    projeto: Submissao, submissao_final: SubmissaoFinal | None
+    projeto: Submissao,
+    submissao_final: VersaoSubmissaoFinal | None,
+    verificacao: VerificacaoRepositorio | None = None,
 ) -> ProjetoFinalParaAvaliacaoResponse:
     resposta = ProjetoFinalParaAvaliacaoResponse.model_validate(projeto)
     if submissao_final is not None:
         resposta.submissao_final = artefatos_submissao_final(
-            submissao_final, f"/comite-tecnico/projetos-finais/{projeto.id}/relatorio"
+            submissao_final, f"/comite-tecnico/projetos-finais/{projeto.id}/relatorio", verificacao
         )
     return resposta
 
@@ -434,8 +437,8 @@ async def consultar_meu_projeto(
     projeto = await get_projeto_designado(db, submissao_id, avaliador.id)
     if projeto is None:
         projeto_final_nao_encontrado()
-    submissao, submissao_final, _ = projeto
-    return _resposta_projeto_designado(submissao, submissao_final)
+    submissao, submissao_final, _, verificacao = projeto
+    return _resposta_projeto_designado(submissao, submissao_final, verificacao)
 
 
 async def baixar_relatorio_do_meu_projeto(

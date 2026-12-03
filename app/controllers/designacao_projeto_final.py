@@ -20,6 +20,8 @@ from app.models import (
     Submissao,
     SubmissaoFinal,
     Usuario,
+    VerificacaoRepositorio,
+    VersaoSubmissaoFinal,
 )
 
 
@@ -249,20 +251,37 @@ def _consulta_projetos_com_artefatos(consulta, avaliador_id: UUID):
     return (
         _consulta_projetos_designados(consulta, avaliador_id)
         .outerjoin(SubmissaoFinal, _vinculo_submissao_final_validada())
-        .options(defer(SubmissaoFinal.relatorio_pdf, raiseload=True))
+        .outerjoin(VersaoSubmissaoFinal, VersaoSubmissaoFinal.id == _versao_pertinente())
+        .outerjoin(
+            VerificacaoRepositorio, VerificacaoRepositorio.versao_id == VersaoSubmissaoFinal.id
+        )
+        .options(defer(VersaoSubmissaoFinal.relatorio_pdf, raiseload=True))
     )
+
+
+def _versao_pertinente():
+    ultima = (
+        select(VersaoSubmissaoFinal.id)
+        .where(VersaoSubmissaoFinal.entrega_id == SubmissaoFinal.entrega_id)
+        .order_by(col(VersaoSubmissaoFinal.numero).desc())
+        .limit(1)
+        .correlate(SubmissaoFinal)
+        .scalar_subquery()
+    )
+    return func.coalesce(SubmissaoFinal.versao_avaliacao_id, ultima)
 
 
 async def listar_projetos_designados(db: AsyncSession, avaliador_id: UUID):
     consulta = _consulta_projetos_com_artefatos(
-        select(Submissao, SubmissaoFinal), avaliador_id
+        select(Submissao, VersaoSubmissaoFinal, VerificacaoRepositorio), avaliador_id
     ).order_by(col(Submissao.enviado_em), col(Submissao.id))
     return list((await db.exec(consulta)).all())
 
 
 async def get_projeto_designado(db: AsyncSession, submissao_id: UUID, avaliador_id: UUID):
     consulta = _consulta_projetos_com_artefatos(
-        select(Submissao, SubmissaoFinal, DesignacaoProjetoFinal.id), avaliador_id
+        select(Submissao, VersaoSubmissaoFinal, DesignacaoProjetoFinal.id, VerificacaoRepositorio),
+        avaliador_id,
     ).where(Submissao.id == submissao_id)
     return (await db.exec(consulta)).first()
 
@@ -271,8 +290,9 @@ async def get_relatorio_projeto_designado(
     db: AsyncSession, submissao_id: UUID, avaliador_id: UUID
 ) -> bytes | None:
     consulta = (
-        _consulta_projetos_designados(select(SubmissaoFinal.relatorio_pdf), avaliador_id)
+        _consulta_projetos_designados(select(VersaoSubmissaoFinal.relatorio_pdf), avaliador_id)
         .join(SubmissaoFinal, _vinculo_submissao_final_validada())
+        .join(VersaoSubmissaoFinal, VersaoSubmissaoFinal.id == _versao_pertinente())
         .where(Submissao.id == submissao_id)
     )
     return (await db.exec(consulta)).first()

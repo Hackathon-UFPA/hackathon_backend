@@ -121,9 +121,10 @@ async def listar_notas_tecnicas(db: AsyncSession, hackathon_id: UUID) -> dict[UU
         select(SubmissaoFinal.entrega_id)
         .where(
             SubmissaoFinal.submissao_id == designacao.submissao_id,
+            SubmissaoFinal.versao_avaliacao_id == AvaliacaoTecnica.versao_id,
             submissao_final_habilitada_para_avaliacao(),
         )
-        .correlate(designacao)
+        .correlate(designacao, AvaliacaoTecnica)
         .exists()
     )
     consulta = consulta_designacoes_vigentes(

@@ -18,6 +18,11 @@ class AvaliacaoTecnica(SQLModel, table=True):
     __tablename__ = "avaliacoes_tecnicas"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["submissao_id", "versao_id"],
+            ["submissoes_finais.submissao_id", "submissoes_finais.versao_avaliacao_id"],
+            name="fk_avaliacao_tecnica_versao_fixada",
+        ),
+        ForeignKeyConstraint(
             ["submissao_id", "equipe_id", "hackathon_id"],
             ["submissoes.id", "submissoes.equipe_id", "submissoes.hackathon_id"],
             name="fk_avaliacoes_tecnicas_submissao_equipe_edicao",
@@ -39,6 +44,7 @@ class AvaliacaoTecnica(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     designacao_id: UUID = Field(nullable=False)
     submissao_id: UUID = Field(nullable=False)
+    versao_id: UUID = Field(nullable=False)
     equipe_id: UUID = Field(nullable=False)
     hackathon_id: UUID = Field(nullable=False)
     avaliador_id: UUID = Field(foreign_key="usuarios.id", nullable=False)

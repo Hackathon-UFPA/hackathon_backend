@@ -49,7 +49,7 @@ from .resultado import HomologacaoResultado, ResultadoProposta
 from .rubrica import Rubrica
 from .sessao_treinamento import SessaoTreinamento
 from .submissao import Submissao
-from .submissao_final import SubmissaoFinal
+from .submissao_final import SubmissaoFinal, VerificacaoRepositorio, VersaoSubmissaoFinal
 from .tema import Tema
 from .termo import Termo
 from .token_usuario import TokenUsuario
@@ -96,6 +96,8 @@ __all__ = [
     "SessaoTreinamento",
     "Submissao",
     "SubmissaoFinal",
+    "VersaoSubmissaoFinal",
+    "VerificacaoRepositorio",
     "Tema",
     "Termo",
     "TokenUsuario",

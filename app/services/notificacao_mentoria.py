@@ -132,7 +132,9 @@ async def avisar_entrega_parcial(db: AsyncSession, entrega: EntregaMentoria) -> 
     )
 
 
-async def avisar_submissao_final(db: AsyncSession, entrega: EntregaMentoria) -> None:
+async def avisar_submissao_final(
+    db: AsyncSession, entrega: EntregaMentoria, versao_id: UUID | None = None
+) -> None:
     """Idem para a submissão final (uma por equipe)."""
     atribuicao = await vigente(db, entrega.equipe_id)
     if atribuicao is None:
@@ -144,7 +146,7 @@ async def avisar_submissao_final(db: AsyncSession, entrega: EntregaMentoria) -> 
         "Submissão final da equipe",
         "Uma equipe que você acompanha registrou a submissão final. "
         f"Consulte em GET /equipes/{entrega.equipe_id}/mentoria/submissao-final.",
-        chave=f"submissao_final_mentoria:{entrega.equipe_id}",
+        chave=f"submissao_final_mentoria:{versao_id or entrega.equipe_id}",
         referencia_tipo="SUBMISSAO_FINAL_MENTORIA",
         referencia_id=entrega.id,
         dados={"equipe_id": entrega.equipe_id, "marco_id": entrega.marco_id},

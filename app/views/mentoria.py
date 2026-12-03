@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db.db import get_session
@@ -14,6 +14,7 @@ from app.schemas.mentoria import (
     MarcoMentoriaUpdate,
     SubmissaoFinalResponse,
     UrlRepositorio,
+    VerificacaoRepositorioResponse,
 )
 from app.security.dependencias import usuario_ativo
 from app.security.organizacao import gestor_do_hackathon
@@ -237,6 +238,7 @@ async def registrar_submissao_final(
         UrlRepositorio,
         Query(description="URL HTTPS do repositório GitHub público, no formato dono/repositório."),
     ],
+    idempotency_key: Annotated[str | None, Header(min_length=1, max_length=128)] = None,
 ):
     """Líder técnico ou DEV. Envia os bytes do relatório (PDF de até 10 MB) no corpo.
 
@@ -250,7 +252,74 @@ async def registrar_submissao_final(
         repositorio_url,
         request.stream(),
         request.headers.get("content-type", ""),
+        idempotency_key,
     )
+
+
+@router.post(
+    SubmissaoFinalEquipe + "/reenviar",
+    response_model=SubmissaoFinalResponse,
+    status_code=201,
+    openapi_extra={"requestBody": {"required": True, "content": RelatorioPDF}},
+    responses=respostas_de_erro({409: "Prazo encerrado, avaliação iniciada ou chave conflitante."}),
+)
+async def reenviar_submissao_final(
+    equipe_id: UUID,
+    request: Request,
+    db: Db,
+    usuario: UsuarioAtivo,
+    repositorio_url: Annotated[UrlRepositorio, Query()],
+    idempotency_key: Annotated[str | None, Header(min_length=1, max_length=128)] = None,
+):
+    """Líder técnico ou DEV. Cria uma versão imutável até o prazo final inclusive."""
+    return await service.registrar_submissao_final(
+        db,
+        usuario,
+        equipe_id,
+        repositorio_url,
+        request.stream(),
+        request.headers.get("content-type", ""),
+        idempotency_key,
+        reenvio=True,
+    )
+
+
+@router.get(SubmissaoFinalEquipe + "/versoes", response_model=list[SubmissaoFinalResponse])
+async def listar_versoes(
+    equipe_id: UUID,
+    db: Db,
+    usuario: UsuarioAtivo,
+    limite: Annotated[int, Query(ge=1, le=100)] = 50,
+    deslocamento: Annotated[int, Query(ge=0)] = 0,
+):
+    """Histórico paginado, mais recente primeiro, sem carregar PDFs ou consultar o GitHub."""
+    return await service.listar_versoes(db, usuario, equipe_id, limite, deslocamento)
+
+
+@router.get(SubmissaoFinalEquipe + "/versoes/{versao_id}", response_model=SubmissaoFinalResponse)
+async def consultar_versao(equipe_id: UUID, versao_id: UUID, db: Db, usuario: UsuarioAtivo):
+    return await service.consultar_versao(db, usuario, equipe_id, versao_id)
+
+
+@router.get(
+    SubmissaoFinalEquipe + "/versoes/{versao_id}/relatorio",
+    response_class=Response,
+    responses={200: {"content": RelatorioPDF}},
+)
+async def baixar_relatorio_versao(equipe_id: UUID, versao_id: UUID, db: Db, usuario: UsuarioAtivo):
+    return resposta_relatorio_pdf(
+        await service.baixar_relatorio_versao(db, usuario, equipe_id, versao_id)
+    )
+
+
+@router.post(
+    SubmissaoFinalEquipe + "/versoes/{versao_id}/revalidar-repositorio",
+    response_model=VerificacaoRepositorioResponse,
+    responses=respostas_de_erro({429: "Aguarde 60 segundos entre verificações."}),
+)
+async def revalidar_repositorio(equipe_id: UUID, versao_id: UUID, db: Db, usuario: UsuarioAtivo):
+    """Verificação sob demanda. Não constitui monitoramento contínuo do repositório."""
+    return await service.revalidar_repositorio(db, usuario, equipe_id, versao_id)
 
 
 @router.get(

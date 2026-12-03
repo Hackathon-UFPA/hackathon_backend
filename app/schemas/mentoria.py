@@ -78,6 +78,10 @@ class EntregaMentoriaResponse(BaseModel):
 class RepositorioFinalResponse(BaseModel):
     url: str
     validado_em: DataUtc
+    estado_revalidacao: Literal["ACESSIVEL", "INDISPONIVEL_RESTRITO", "FALHA_TEMPORARIA"] | None = (
+        None
+    )
+    revalidado_em: DataUtc | None = None
 
 
 class RelatorioFinalResponse(BaseModel):
@@ -89,6 +93,9 @@ class RelatorioFinalResponse(BaseModel):
 class ArtefatosSubmissaoFinalResponse(BaseModel):
     repositorio: RepositorioFinalResponse
     relatorio: RelatorioFinalResponse
+    versao_id: UUID
+    numero_versao: int
+    protocolo: UUID
 
 
 class SubmissaoFinalResponse(ArtefatosSubmissaoFinalResponse):
@@ -100,3 +107,9 @@ class SubmissaoFinalResponse(ArtefatosSubmissaoFinalResponse):
     enviado_por: UUID
     enviado_em: DataUtc
     data_limite_no_envio: DataUtc
+
+
+class VerificacaoRepositorioResponse(BaseModel):
+    versao_id: UUID
+    verificado_em: DataUtc
+    estado: Literal["ACESSIVEL", "INDISPONIVEL_RESTRITO", "FALHA_TEMPORARIA"]
