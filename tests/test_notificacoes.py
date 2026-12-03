@@ -238,8 +238,10 @@ def test_o_servico_de_notificacao_nao_depende_do_modulo_de_email():
 
 
 def test_todos_os_tipos_sao_aceitos(sql, pessoas):
+    # Os avisos de resultado só nascem na transação da homologação (RF33, BE-S6-12)
+    homologacao = {TipoNotificacao.RESULTADO, TipoNotificacao.RESULTADO_FINAL}
     for tipo in TipoNotificacao:
-        if tipo != TipoNotificacao.RESULTADO:
+        if tipo not in homologacao:
             assert criar(pessoas[:1], tipo, f"teste:tipo:{tipo}") == 1
 
 
