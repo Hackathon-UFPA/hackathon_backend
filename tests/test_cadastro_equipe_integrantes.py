@@ -7,14 +7,17 @@ e segurança do token. Os testes gravam no banco de verdade; a fixture `fluxo` a
 (usuários e e-mails saem pelas fixtures de conftest.py).
 """
 
+import asyncio
 import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from threading import Event
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from app.services import equipe as equipe_service
 from tests.helpers_email import emails_de
 from tests.test_convites import com_token
 from tests.test_equipes_categoria import CenarioCategoria
@@ -397,6 +400,10 @@ def test_dois_cadastros_simultaneos_com_o_mesmo_link_criam_uma_conta(client, flu
 
 
 def test_cadastro_publico_associa_convites_pendentes(client, fluxo):
+    from app.models import Usuario
+    from app.services.convite import associar_convites_pendentes
+    from tests.test_email_fila import com_sessao
+
     equipe, novo, _ = fluxo.equipe_com_novato(client)
 
     resposta = client.post(
@@ -416,6 +423,14 @@ def test_cadastro_publico_associa_convites_pendentes(client, fluxo):
     assert resposta.status_code == 201, resposta.text
     convite = fluxo.convite_de(equipe["id"], novo["email"])
     assert str(convite["usuario_id"]) == resposta.json()["id"]
+
+    async def reprocessar(db):
+        usuario = await db.get(Usuario, convite["usuario_id"])
+        assert await associar_convites_pendentes(db, usuario) == 0
+        await db.commit()
+
+    com_sessao(reprocessar)
+    assert fluxo.convite_de(equipe["id"], novo["email"])["usuario_id"] == convite["usuario_id"]
     avisos = fluxo.sql(
         "SELECT 1 FROM notificacoes WHERE usuario_id = :u AND tipo = 'CONVITE'",
         u=resposta.json()["id"],
@@ -541,6 +556,47 @@ def test_pedidos_simultaneos_com_a_mesma_chave_geram_uma_equipe(client, fluxo, s
     assert fluxo.equipes_do_criador() == 1
     equipe_id = respostas[0].json()["id"]
     assert len(sql("SELECT 1 FROM convites WHERE equipe_id = :e", e=equipe_id)) == 2
+
+
+@pytest.mark.parametrize("mesma_chave", [True, False])
+def test_vinculo_criado_entre_consultas_da_chave(client, fluxo, sql, monkeypatch, mesma_chave):
+    integrantes = [fluxo.indicado(), fluxo.indicado()]
+    primeira_consulta = Event()
+    liberar = Event()
+    consultar = equipe_service.get_equipe_por_chave
+
+    async def pausar_primeira_consulta(db, usuario_id, chave):
+        equipe = await consultar(db, usuario_id, chave)
+        if not primeira_consulta.is_set():
+            assert equipe is None
+            primeira_consulta.set()
+            assert await asyncio.to_thread(liberar.wait, 10)
+        return equipe
+
+    monkeypatch.setattr(equipe_service, "get_equipe_por_chave", pausar_primeira_consulta)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pendente = pool.submit(
+            fluxo.criar_com_chave, client, "pedido-aguardando", integrantes=integrantes
+        )
+        try:
+            assert primeira_consulta.wait(timeout=10)
+            chave = "pedido-aguardando" if mesma_chave else "outro-pedido"
+            criada = fluxo.criar_com_chave(client, chave, integrantes=integrantes)
+            assert criada.status_code == 201, criada.text
+        finally:
+            liberar.set()
+        repetida = pendente.result(timeout=10)
+
+    assert repetida.status_code == (200 if mesma_chave else 409), repetida.text
+    if mesma_chave:
+        assert repetida.json() == criada.json()
+    assert fluxo.equipes_do_criador() == 1
+    equipe_id = criada.json()["id"]
+    convites = sql("SELECT email FROM convites WHERE equipe_id=:e", e=equipe_id)
+    assert sorted(c["email"] for c in convites) == sorted(i["email"] for i in integrantes)
+    for integrante in integrantes:
+        assert len(emails_de(sql, integrante["email"], "CONVITE_EQUIPE")) == 1
 
 
 def test_falha_na_validacao_nao_consome_a_chave(client, fluxo):

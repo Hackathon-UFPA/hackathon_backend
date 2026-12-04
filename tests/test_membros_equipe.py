@@ -3,6 +3,7 @@
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.const.enums import FuncaoMembro, SituacaoEquipe, StatusHackathon
 from tests.test_convites import Cenario, com_token
@@ -261,6 +262,36 @@ def test_equipe_inexistente(client, membros, metodo):
     assert membros.requisitar(client, metodo).status_code == 404
 
 
+@pytest.mark.parametrize(
+    "modulo,sufixo,dados",
+    [
+        ("equipe", "", {"nome": "Outro nome"}),
+        ("membro_equipe", "/membros/{id}", {"funcao": "DESIGNER"}),
+    ],
+)
+def test_patch_preserva_equipe_e_membros_quando_busca_da_edicao_falha(
+    client, membros, monkeypatch, modulo, sufixo, dados
+):
+    equipe_url = f"/equipes/{membros.equipe_id}"
+    auth = com_token(membros.lider["id"])
+    equipe_original = client.get(equipe_url, headers=auth).json()
+    vinculos_originais = membros.requisitar(client, "get").json()
+
+    async def edicao_ausente(db, hackathon_id):
+        assert hackathon_id == membros.hackathon_id
+        return None
+
+    monkeypatch.setattr(f"app.services.{modulo}.get_hackathon_by_id", edicao_ausente)
+    resposta = client.patch(
+        equipe_url + sufixo.format(id=membros.integrante["id"]), headers=auth, json=dados
+    )
+
+    assert resposta.status_code == 404, resposta.text
+    assert resposta.json() == {"detail": "Hackathon não encontrado."}
+    assert client.get(equipe_url, headers=auth).json() == equipe_original
+    assert membros.requisitar(client, "get").json() == vinculos_originais
+
+
 @pytest.mark.parametrize("metodo", ["patch", "delete"])
 def test_usuario_sem_vinculo_nao_e_adicionado(client, membros, metodo, usuario_no_banco):
     usuario = usuario_no_banco()
@@ -402,8 +433,9 @@ def test_removido_pode_aceitar_convite_de_outra_equipe_da_mesma_edicao(
 @pytest.mark.parametrize(
     "metodo,controller", [("patch", "atualizar_membro"), ("delete", "remover_membro")]
 )
+@pytest.mark.parametrize("integridade", [False, True], ids=["inesperada", "integridade"])
 def test_falha_depois_do_flush_reverte_alteracao(
-    client, membros, sql, monkeypatch, metodo, controller
+    client, membros, sql, monkeypatch, metodo, controller, integridade
 ):
     from app.controllers import membro_equipe
 
@@ -411,12 +443,18 @@ def test_falha_depois_do_flush_reverte_alteracao(
 
     async def falhar(*args):
         await original(*args)
+        if integridade:
+            raise IntegrityError(None, None, Exception("check constraint simulada"))
         raise RuntimeError("Falha depois do flush")
 
     with monkeypatch.context() as patch:
         patch.setattr(f"app.services.membro_equipe.{controller}", falhar)
-        with pytest.raises(RuntimeError, match="Falha depois do flush"):
-            membros.requisitar(client, metodo)
+        if integridade:
+            resposta = membros.requisitar(client, metodo)
+            assert resposta.status_code == 422, resposta.text
+        else:
+            with pytest.raises(RuntimeError, match="Falha depois do flush"):
+                membros.requisitar(client, metodo)
     atual = sql(
         "SELECT funcao FROM membros_equipe WHERE equipe_id = :e AND usuario_id = :u",
         e=membros.equipe_id,

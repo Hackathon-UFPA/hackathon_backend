@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.const.config import settings
+from app.models import Convite
 from tests.helpers_email import emails_de
 from tests.test_cadastro_equipe_integrantes import SENHA_NOVA, CenarioFluxo
 from tests.test_convites import com_token
@@ -30,6 +31,12 @@ from tests.test_migrations import sql as sql_na_transacao
 INVALIDO = {"detail": "Link de convite inválido, vencido ou já utilizado."}
 MAXIMO = settings.CONVITE_REENVIO_MAX
 INTERVALO = settings.CONVITE_REENVIO_INTERVALO_SEGUNDOS
+
+
+@pytest.mark.unit
+def test_convite_sem_envio_registrado_nao_tem_previsao_de_reenvio():
+    convite = Convite(ultimo_envio_em=None)
+    assert convite.proximo_reenvio_em is None
 
 
 class CenarioReenvio(CenarioFluxo):

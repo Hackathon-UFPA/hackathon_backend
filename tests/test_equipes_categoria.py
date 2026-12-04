@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from app.services import composicao as composicao_service
+from tests.helpers_email import emails_de
 from tests.test_convites import Cenario, com_token
 from tests.test_migrations import novo_hackathon, novo_usuario, rodar
 from tests.test_migrations import sql as sql_na_transacao
@@ -569,6 +571,78 @@ def test_substituir_remove_avisa_e_nao_deixa_reconvidar_a_mesma_equipe(client, c
     assert ana["id"] not in cat.membros(equipe["id"])
 
 
+def test_composicao_exibe_recusa_como_pendencia(client, cat):
+    equipe, _, item_ana, _ = monta_equipe_com_ana_aceita(client, cat)
+    bia, item_bia = cat.com_conta(nome="Bia")
+    troca = cat.substituir(
+        client, equipe["id"], categoria="ESTUDANTES", integrantes=[item_ana, item_bia]
+    )
+    assert troca.status_code == 200, troca.text
+    convite = cat.convite_de(equipe["id"], bia["email"])
+    assert cat.recusar(client, bia, str(convite["id"])).status_code == 200
+
+    resposta = cat.composicao(client, equipe["id"])
+    assert resposta.status_code == 200, resposta.text
+    composicao = resposta.json()
+    assert (composicao["total_integrantes"], composicao["total_indicados"]) == (2, 2)
+    [recusado] = [
+        item
+        for item in composicao["integrantes"]
+        if item["indicado_pelo_lider"]["email"] == bia["email"]
+    ]
+    assert recusado["confirmado_pelo_integrante"]["convite"] == "RECUSADO"
+    assert recusado["confirmado_pelo_integrante"]["integrante"] is False
+    [pendencia] = recusado["pendencias"]
+    assert pendencia["codigo"] == "CONVITE_RECUSADO"
+    assert pendencia["bloqueia_conclusao"] is True
+
+
+@pytest.mark.parametrize("integridade", [False, True], ids=["inesperada", "integridade"])
+def test_substituicao_reverte_membros_convites_e_avisos(client, cat, sql, monkeypatch, integridade):
+    equipe, ana, _, bia = monta_equipe_com_ana_aceita(client, cat)
+    equipe_id = equipe["id"]
+    carla, dani = cat.indicado("Carla"), cat.indicado("Dani")
+    original = cat.composicao(client, equipe_id).json()
+    corpo = {
+        "categoria": "PROFISSIONAIS",
+        "tipo_lider": "PROFISSIONAL",
+        "integrantes": [carla, dani],
+    }
+    convidar = composicao_service.convidar
+
+    async def falhar_apos_avisar(db, equipe, lider, nome, email, tipo):
+        await convidar(db, equipe, lider, nome, email, tipo)
+        await db.flush()
+        if integridade:
+            raise IntegrityError(None, None, Exception("check constraint simulada"))
+        raise RuntimeError("Falha depois de convidar na substituição")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(composicao_service, "convidar", falhar_apos_avisar)
+        if integridade:
+            resposta = cat.substituir(client, equipe_id, **corpo)
+            assert resposta.status_code == 422, resposta.text
+        else:
+            with pytest.raises(RuntimeError, match="Falha depois de convidar"):
+                cat.substituir(client, equipe_id, **corpo)
+
+    assert cat.composicao(client, equipe_id).json() == original
+    assert cat.convite_de(equipe_id, bia["email"])["status"] == "PENDENTE"
+    assert (
+        sql("SELECT 1 FROM convites WHERE email IN (:a, :b)", a=carla["email"], b=dani["email"])
+        == []
+    )
+    assert emails_de(sql, carla["email"], "CONVITE_EQUIPE") == []
+    avisos = client.get("/me/notificacoes", headers=com_token(ana["id"])).json()
+    assert all((aviso["dados"] or {}).get("evento") != "REMOVIDO" for aviso in avisos)
+
+    nova = cat.substituir(client, equipe_id, **corpo)
+    assert nova.status_code == 200, nova.text
+    assert nova.json()["categoria"] == "PROFISSIONAIS"
+    assert ana["id"] not in cat.membros(equipe_id)
+    assert cat.convite_de(equipe_id, bia["email"])["status"] == "CANCELADO"
+
+
 def test_substituir_muda_categoria_e_tipos_na_mesma_operacao(client, cat):
     equipe, ana, item_ana, bia = monta_equipe_com_ana_aceita(client, cat)
 
@@ -589,6 +663,41 @@ def test_substituir_muda_categoria_e_tipos_na_mesma_operacao(client, cat):
     assert membros[cat.criador["id"]]["tipo_integrante"] == "PROFISSIONAL"
     assert membros[ana["id"]]["tipo_integrante"] == "ESTUDANTE"
     assert cat.convite_de(equipe["id"], bia["email"])["tipo_integrante"] == "PROFISSIONAL"
+
+
+def test_substituicao_preserva_membro_legado_sem_convite(client, cat, sql):
+    legado, indicado = cat.com_conta(tipo="PROFISSIONAL", nome="Integrante legado")
+    bia, carla = cat.indicado("Bia"), cat.indicado("Carla")
+    equipe = cat.criar_ok(client, integrantes=[bia, carla])
+    equipe_id = equipe["id"]
+    sql(
+        "INSERT INTO membros_equipe (equipe_id, usuario_id, hackathon_id, funcao)"
+        " VALUES (:e, :u, :h, 'DESENVOLVEDOR')",
+        e=equipe_id,
+        u=legado["id"],
+        h=cat.hackathon_id,
+    )
+
+    resposta = cat.substituir(
+        client,
+        equipe_id,
+        categoria="MISTA",
+        integrantes=[indicado, {**bia, "tipo_integrante": "ESTUDANTE"}],
+    )
+
+    assert resposta.status_code == 200, resposta.text
+    assert cat.membros(equipe_id)[legado["id"]] == {
+        "usuario_id": legado["id"],
+        "funcao": "DESENVOLVEDOR",
+        "tipo_integrante": "PROFISSIONAL",
+    }
+    assert (
+        sql(
+            "SELECT 1 FROM convites WHERE equipe_id=:e AND email=:m", e=equipe_id, m=legado["email"]
+        )
+        == []
+    )
+    assert cat.convite_de(equipe_id, carla["email"])["status"] == "CANCELADO"
 
 
 @pytest.mark.parametrize(

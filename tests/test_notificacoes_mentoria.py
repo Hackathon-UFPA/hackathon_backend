@@ -13,6 +13,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.config import settings
 from app.models import EntregaMentoria
+from app.services import notificacao_mentoria
 from app.services.notificacao_mentoria import avisar_submissao_final
 from tests.test_atribuicoes_mentor import headers, s, substituir, url
 from tests.test_chat_mentoria import _limpeza  # apaga o chat, que é imutável
@@ -390,6 +391,32 @@ def test_encerramento_silencia_os_avisos_do_mentor(client, s, cenario, calendari
             next(c for c in por_chave if c.endswith(":ENCERRADA")),
         ]
     )
+
+
+def test_falha_ao_silenciar_avisos_preserva_a_troca_de_mentor(
+    client, s, cenario, calendario, sql, monkeypatch, caplog
+):
+    _preparar_avisos_do_mentor(client, s, cenario, calendario, sql)
+    antigo, novo = cenario.mentores[0], s.mentor()
+    marcar = notificacao_mentoria.marcar_avisos_da_equipe_como_lidos
+
+    async def falhar_apos_marcar(db, mentor_id, equipe_id):
+        await marcar(db, mentor_id, equipe_id)
+        raise RuntimeError("Falha ao marcar avisos do mentor")
+
+    monkeypatch.setattr(
+        notificacao_mentoria, "marcar_avisos_da_equipe_como_lidos", falhar_apos_marcar
+    )
+    troca = substituir(client, s, novo, cenario.atribuicoes[0])
+    assert troca.status_code == 200, troca.text
+    vigente = client.get(url(s.equipes[0]), headers=headers(s.cientifico))
+    assert vigente.status_code == 200, vigente.text
+    assert vigente.json()["mentor_id"] == str(novo["id"])
+
+    [entrega] = avisos(sql, antigo, "ENTREGA_MENTORIA")
+    assert entrega["lida_em"] is None
+    assert len(avisos(sql, novo, "ATRIBUICAO_MENTOR")) == 1
+    assert "Não foi possível silenciar os avisos do mentor" in caplog.text
 
 
 def test_o_outro_mentor_e_a_equipe_nao_perdem_avisos_na_troca(client, s, cenario, calendario, sql):

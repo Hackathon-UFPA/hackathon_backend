@@ -4,11 +4,17 @@ Convites, aceite de participação e aceite de termos (RF18, RF19, RF20; BE-S4-0
 Estes testes gravam no banco de verdade; a fixture `cenario` apaga tudo o que cria.
 """
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.controllers.convite import get_convite_by_id
 from app.security.token import criar_token
+from app.services import convite as convite_service
+from tests.helpers_email import emails_de
 
 SENHA = "segredo123"
 
@@ -293,6 +299,30 @@ def test_convite_repetido_para_o_mesmo_email(client, cenario):
     assert cenario.convidar(client, email=email.upper()).status_code == 409
 
 
+def test_colisao_do_token_reverte_convite_sem_enfileirar_email(client, cenario, sql, monkeypatch):
+    original = cenario.convidar(client)
+    assert original.status_code == 201, original.text
+    [linha] = sql("SELECT token FROM convites WHERE id=:id", id=original.json()["id"])
+    criar = convite_service.criar_convite
+
+    async def criar_com_token_duplicado(db, convite):
+        convite.token = linha["token"]
+        return await criar(db, convite)
+
+    email = cenario.novo_email()
+    with monkeypatch.context() as patch:
+        patch.setattr(convite_service, "criar_convite", criar_com_token_duplicado)
+        resposta = cenario.convidar(client, email=email)
+
+    assert resposta.status_code == 400, resposta.text
+    assert "unique constraint" in resposta.json()["detail"]
+    assert sql("SELECT 1 FROM convites WHERE email=:email", email=email) == []
+    assert emails_de(sql, email, "CONVITE_EQUIPE") == []
+    nova = cenario.convidar(client, email=email)
+    assert nova.status_code == 201, nova.text
+    assert len(emails_de(sql, email, "CONVITE_EQUIPE")) == 1
+
+
 def test_nao_convida_quem_ja_e_integrante(client, cenario):
     assert cenario.convidar(client, email=cenario.lider["email"]).status_code == 409
 
@@ -412,6 +442,34 @@ def test_aceitar_duas_vezes(client, cenario):
     assert cenario.aceitar(client, convidado, convite_id).status_code == 409
 
 
+def test_aceite_reverte_vinculo_termos_e_aviso_se_o_banco_falhar(client, cenario, sql, monkeypatch):
+    convidado, convite_id = cenario.convidar_usuario(client)
+    notificar = convite_service.notificar_resposta_convite
+
+    async def falhar_apos_notificar(db, convite, equipe, usuario):
+        await notificar(db, convite, equipe, usuario)
+        await db.flush()
+        raise IntegrityError(None, None, Exception("check constraint simulada"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(convite_service, "notificar_resposta_convite", falhar_apos_notificar)
+        falha = cenario.aceitar(client, convidado, convite_id)
+
+    assert falha.status_code == 422, falha.text
+    [convite] = sql("SELECT status, respondido_em FROM convites WHERE id=:id", id=convite_id)
+    assert convite["status"] == "PENDENTE"
+    assert convite["respondido_em"] is None
+    assert sql("SELECT 1 FROM membros_equipe WHERE usuario_id=:u", u=convidado["id"]) == []
+    assert sql("SELECT 1 FROM aceites_termos WHERE usuario_id=:u", u=convidado["id"]) == []
+    avisos = "SELECT 1 FROM notificacoes WHERE referencia_id=:id AND tipo='ACEITE'"
+    assert sql(avisos, id=convite_id) == []
+
+    nova = cenario.aceitar(client, convidado, convite_id)
+    assert nova.status_code == 200, nova.text
+    assert nova.json()["status"] == "ACEITO"
+    assert len(sql(avisos, id=convite_id)) == 1
+
+
 def test_aceitar_exige_os_dois_termos(client, cenario, sql):
     convidado, convite_id = cenario.convidar_usuario(client)
 
@@ -509,7 +567,32 @@ def test_so_o_destinatario_responde(client, cenario):
 
 
 def test_convite_inexistente(client, cenario):
-    assert cenario.recusar(client, cenario.lider, str(uuid4())).status_code == 404
+    convite_id = str(uuid4())
+    recusa = cenario.recusar(client, cenario.lider, convite_id)
+    cancelamento = client.post(
+        f"/convites/{convite_id}/cancelar", headers=com_token(cenario.lider["id"])
+    )
+    assert recusa.status_code == cancelamento.status_code == 404
+    assert recusa.json() == cancelamento.json()
+
+
+def test_consulta_sem_trava_le_convite_bloqueado_por_outra_transacao(client, cenario):
+    from tests.test_email_fila import com_sessao
+
+    _, convite_id = cenario.convidar_usuario(client)
+    id_ = UUID(convite_id)
+
+    async def consultar(db):
+        bloqueado = await get_convite_by_id(db, id_, para_atualizar=True)
+        assert bloqueado is not None
+        async with AsyncSession(db.bind) as leitura:
+            await leitura.exec(text("SET LOCAL lock_timeout = '1s'"))
+            convite = await get_convite_by_id(leitura, id_)
+            assert convite is not None
+            assert convite.id == bloqueado.id
+            assert convite.status == bloqueado.status
+
+    com_sessao(consultar)
 
 
 def test_responder_exige_login(client, cenario):

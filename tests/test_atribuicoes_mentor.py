@@ -7,10 +7,12 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app.integrations.email import ProvedorMemoria
 from app.security.token import criar_token
+from tests.helpers_email import emails_de
 from tests.test_migrations import rodar
 from tests.test_migrations import sql as sql_transacional
 
@@ -317,15 +319,55 @@ def test_substituicao_falha_preserva_vinculo(client, s, sql):
 
 def test_encerramento_e_reinicio_da_cadeia(client, s):
     mentor = s.mentor(cap=1)
+    membro = s.membro()
     atual = atribuir(client, s, mentor).json()
     encerramento = {"atribuicao_atual_id": atual["id"], "motivo": "Fim do acompanhamento"}
     rota = url(s.equipes[0]) + "/encerrar"
     assert client.post(rota, headers=headers(s.cientifico), json=encerramento).status_code == 200
     assert client.post(rota, headers=headers(s.cientifico), json=encerramento).status_code == 409
     assert client.get(url(s.equipes[0]), headers=headers(s.cientifico)).status_code == 404
+    sem_mentor = client.get(f"/equipes/{s.equipes[0]}/mentor", headers=headers(membro))
+    assert sem_mentor.status_code == 404
+    assert "atribuição de mentor vigente" in sem_mentor.json()["detail"]
+    lista = "/me/mentoria/equipes"
+    assert client.get(lista, headers=headers(mentor)).json() == []
+    historico = client.get(lista, headers=headers(mentor), params={"apenas_vigentes": "false"})
+    assert historico.status_code == 200, historico.text
+    [encerrada] = historico.json()
+    assert encerrada["atribuicao"]["id"] == atual["id"]
+    assert encerrada["atribuicao"]["encerrada_em"] is not None
     novo = atribuir(client, s, mentor)
     assert novo.status_code == 201
     assert novo.json()["atribuicao_anterior_id"] == atual["id"]
+
+
+def test_atribuicao_e_historico_de_equipe_inexistente(client, usuario_no_banco):
+    gestor = usuario_no_banco(papel="COMITE_CIENTIFICO", senha=None)
+    auth = headers(gestor)
+    ausente = url(uuid4())
+    respostas = (
+        client.get(ausente, headers=auth),
+        client.get(ausente + "/historico", headers=auth),
+        client.post(ausente, json={"mentor_id": str(uuid4())}, headers=auth),
+        client.post(
+            ausente + "/encerrar",
+            json={"atribuicao_atual_id": str(uuid4()), "motivo": "Encerramento"},
+            headers=auth,
+        ),
+    )
+    for resposta in respostas:
+        assert resposta.status_code == 404, resposta.text
+        assert resposta.json() == {"detail": "Equipe não encontrada."}
+
+
+def test_treinamento_de_edicao_inexistente(client, usuario_no_banco):
+    gestor = usuario_no_banco(papel="ORGANIZADOR", senha=None)
+    auth = headers(gestor)
+    rota = f"/admin/hackathons/{uuid4()}/treinamento"
+    consulta = client.get(rota, headers=auth)
+    conclusao = client.post(rota + "/concluir", headers=auth)
+    assert consulta.status_code == conclusao.status_code == 404
+    assert consulta.json() == conclusao.json() == {"detail": "Hackathon não encontrado."}
 
 
 def test_isolamento_das_equipes_e_dos_mentores(client, s):
@@ -670,23 +712,57 @@ def test_trocas_cruzadas_nao_causam_deadlock(client, s, sql):
     assert len(sql("SELECT 1 FROM atribuicoes_mentor WHERE hackathon_id=:h", h=s.h)) == 4
 
 
-def test_rollback_de_substituicao_preserva_anterior_e_avisos(client, s, sql, monkeypatch):
+@pytest.mark.parametrize(
+    "falha,esperado,detalhe",
+    [
+        ("aviso", 409, "Falha após notificar a troca"),
+        ("unicidade", 409, "A atribuição da equipe mudou em outra operação."),
+        ("chave-estrangeira", 400, "Foreign key constraint violada!"),
+    ],
+)
+def test_rollback_de_substituicao_preserva_anterior_e_avisos(
+    client, s, sql, monkeypatch, falha, esperado, detalhe
+):
     from app.services.atribuicao_mentor import notificar
 
     a, b = s.mentor(), s.mentor()
     inicial = atribuir(client, s, a).json()
 
-    async def falhar(*args, **kwargs):
-        await notificar(*args, **kwargs)
-        raise HTTPException(409, "Falha após notificar a troca")
+    async def falhar(db, atribuicao, equipe, tipo, anterior):
+        await notificar(db, atribuicao, equipe, tipo, anterior)
+        if falha == "aviso":
+            raise HTTPException(409, "Falha após notificar a troca")
+        await db.exec(
+            text(
+                "INSERT INTO atribuicoes_mentor(id,equipe_id,hackathon_id,mentor_id,atribuido_por)"
+                " VALUES (:id,:e,:h,:m,:u)"
+            ),
+            params={
+                "id": uuid4(),
+                "e": equipe.id if falha == "unicidade" else uuid4(),
+                "h": equipe.hackathon_id,
+                "m": b["id"],
+                "u": s.cientifico["id"],
+            },
+        )
 
-    monkeypatch.setattr("app.services.atribuicao_mentor.notificar", falhar)
-    assert substituir(client, s, b, inicial).status_code == 409
+    with monkeypatch.context() as patch:
+        patch.setattr("app.services.atribuicao_mentor.notificar", falhar)
+        resposta = substituir(client, s, b, inicial)
+    assert resposta.status_code == esperado, resposta.text
+    assert resposta.json()["detail"] == detalhe
     assert (
         client.get(url(s.equipes[0]), headers=headers(s.cientifico)).json()["id"] == inicial["id"]
     )
-    assert len(sql("SELECT 1 FROM atribuicoes_mentor WHERE hackathon_id=:h", h=s.h)) == 1
-    assert sql("SELECT 1 FROM eventos_notificacao_mentoria WHERE tipo='SUBSTITUIDA'") == []
+    ids = sql("SELECT id FROM atribuicoes_mentor WHERE hackathon_id=:h", h=s.h)
+    assert [str(linha["id"]) for linha in ids] == [inicial["id"]]
+    assert emails_de(sql, b["email"], "ATRIBUICAO_MENTOR") == []
+    avisos = client.get("/me/notificacoes", headers=headers(b))
+    assert avisos.status_code == 200, avisos.text
+    assert avisos.json() == []
+    nova = substituir(client, s, b, inicial)
+    assert nova.status_code == 200, nova.text
+    assert nova.json()["atribuicao_anterior_id"] == inicial["id"]
 
 
 def test_eventos_pendentes_para_a_central_so_quando_a_publicacao_falha(client, s, monkeypatch):

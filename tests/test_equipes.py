@@ -3,9 +3,11 @@
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app.const.enums import SituacaoEquipe, StatusHackathon
 from app.security.token import criar_token
+from app.services import equipe as equipe_service
 
 
 def com_token(usuario):
@@ -29,10 +31,13 @@ def equipes(sql, usuario_no_banco):
             hackathons.append(id_)
             return id_
 
-        def criar(self, client, usuario=None, hackathon=None, **campos):
+        def criar(self, client, usuario=None, hackathon=None, *, chave=None, **campos):
+            headers = com_token(usuario or self.lider)
+            if chave is not None:
+                headers["Idempotency-Key"] = chave
             return client.post(
                 "/equipes",
-                headers=com_token(usuario or self.lider),
+                headers=headers,
                 json={"hackathon_id": str(hackathon or self.hackathon_id), **campos},
             )
 
@@ -233,6 +238,36 @@ def test_patch_vazio_preserva_equipe_e_nome_nulo_e_permitido(client, equipes):
     assert resposta.json()["nome"] is None
 
 
+@pytest.mark.parametrize("integridade", [False, True], ids=["inesperada", "integridade"])
+def test_patch_reverte_dados_da_equipe_apos_flush(client, equipes, monkeypatch, integridade):
+    criacao = equipes.criar(client, nome="Nome original")
+    assert criacao.status_code == 201, criacao.text
+    original = criacao.json()
+    url = f"/equipes/{original['id']}"
+    auth = com_token(equipes.lider)
+    atualizar = equipe_service.atualizar_equipe
+
+    async def falhar(db, equipe, dados):
+        await atualizar(db, equipe, dados)
+        if integridade:
+            raise IntegrityError(None, None, Exception("check constraint simulada"))
+        raise RuntimeError("Falha ao gravar a alteração da equipe")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(equipe_service, "atualizar_equipe", falhar)
+        if integridade:
+            resposta = client.patch(url, headers=auth, json={"nome": "Novo nome"})
+            assert resposta.status_code == 422, resposta.text
+        else:
+            with pytest.raises(RuntimeError, match="Falha ao gravar a alteração"):
+                client.patch(url, headers=auth, json={"nome": "Novo nome"})
+
+    assert client.get(url, headers=auth).json() == original
+    nova = client.patch(url, headers=auth, json={"nome": "Novo nome"})
+    assert nova.status_code == 200, nova.text
+    assert nova.json()["nome"] == "Novo nome"
+
+
 @pytest.mark.parametrize("integrante", [False, True])
 def test_apenas_lider_edita(client, equipes, usuario_no_banco, sql, integrante):
     equipe = equipes.criar(client, nome="Original").json()
@@ -387,11 +422,13 @@ def test_rejeitar_nome_acima_do_limite(client, equipes, metodo):
     assert resposta.status_code == 422
 
 
+@pytest.mark.parametrize("chave", [None, "outro-pedido"], ids=["sem-chave", "com-chave"])
 def test_rollback_sem_equipe_orfa_quando_unicidade_e_decidida_pelo_banco(
     client,
     equipes,
     sql,
     monkeypatch,
+    chave,
 ):
     equipes.criar(client)
 
@@ -400,7 +437,7 @@ def test_rollback_sem_equipe_orfa_quando_unicidade_e_decidida_pelo_banco(
 
     # Simula leitura sem vínculo antes de outra criação/aceite confirmar a participação.
     monkeypatch.setattr("app.services.equipe.get_membro_no_hackathon", sem_vinculo)
-    resposta = equipes.criar(client)
+    resposta = equipes.criar(client, chave=chave)
     assert resposta.status_code == 409
     assert (
         sql("SELECT count(*) AS n FROM equipes WHERE hackathon_id = :h", h=equipes.hackathon_id)[0][
@@ -417,14 +454,22 @@ def test_rollback_sem_equipe_orfa_quando_unicidade_e_decidida_pelo_banco(
     )
 
 
-def test_rollback_em_falha_apos_persistir_equipe(client, equipes, sql, monkeypatch):
+@pytest.mark.parametrize("integridade", [False, True], ids=["inesperada", "integridade"])
+def test_rollback_em_falha_apos_persistir_equipe(client, equipes, sql, monkeypatch, integridade):
     def falhar(*args):
+        if integridade:
+            raise IntegrityError(None, None, Exception("foreign key constraint simulada"))
         raise RuntimeError("Falha ao adicionar líder")
 
     with monkeypatch.context() as patch:
         patch.setattr("app.services.equipe.adicionar_membro", falhar)
-        with pytest.raises(RuntimeError, match="Falha ao adicionar líder"):
-            equipes.criar(client)
+        if integridade:
+            resposta = equipes.criar(client)
+            assert resposta.status_code == 400, resposta.text
+            assert resposta.json()["detail"] == "Foreign key constraint violada!"
+        else:
+            with pytest.raises(RuntimeError, match="Falha ao adicionar líder"):
+                equipes.criar(client)
     assert sql("SELECT * FROM equipes WHERE hackathon_id = :h", h=equipes.hackathon_id) == []
     assert sql("SELECT * FROM membros_equipe WHERE hackathon_id = :h", h=equipes.hackathon_id) == []
     assert equipes.criar(client).status_code == 201
