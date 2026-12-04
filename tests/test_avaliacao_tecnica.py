@@ -149,6 +149,28 @@ def test_reenvio_bloqueado_mesmo_com_prazo_reaberto_fora_da_api(client, tecnica,
     assert "avaliação técnica" in resposta.json()["detail"]
 
 
+def test_download_da_equipe_acompanha_designacao_tecnica(client, tecnica):
+    equipe = tecnica.equipe_de[tecnica.projeto_id]
+    url = f"/equipes/{equipe}/mentoria/submissao-final"
+    autor, colega, substituto = tecnica.avaliadores
+
+    def consultar(avaliador, status):
+        auth = com_token(avaliador["id"])
+        detalhe = client.get(url, headers=auth)
+        arquivo = client.get(url + "/relatorio", headers=auth)
+        assert detalhe.status_code == arquivo.status_code == status
+        if status == 200:
+            assert detalhe.json()["versao_id"] == str(tecnica.versao_id)
+            assert arquivo.content == b"%PDF"
+
+    consultar(autor, 200)
+    consultar(substituto, 403)
+    troca = tecnica.redistribuir(client, tecnica.projeto_id, [colega, substituto])
+    assert troca.status_code == 200, troca.text
+    consultar(autor, 403)
+    consultar(substituto, 200)
+
+
 class CenarioAvaliacaoTecnica(CenarioTecnico):
     """Um projeto final designado ao `autor`, com submissão final válida e rubrica publicada."""
 

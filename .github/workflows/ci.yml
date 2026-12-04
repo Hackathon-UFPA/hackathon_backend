@@ -49,7 +49,14 @@ jobs:
           poetry install --no-root
 
       - name: Testes unitários
-        run: poetry run pytest -m unit
+        run: poetry run coverage run --data-file=coverage-data.unit -m pytest -m unit
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data-unit
+          path: coverage-data.unit
+          if-no-files-found: error
+          overwrite: true
 
   test_shards:
     name: Integração (${{ matrix.shard }}/${{ strategy.job-total }})
@@ -106,13 +113,52 @@ jobs:
           CI_TEST_SHARD: ${{ matrix.shard }}
           CI_TEST_SHARD_COUNT: ${{ strategy.job-total }}
         run: >-
-          poetry run python .github/scripts/run_test_shard.py
+          poetry run coverage run --data-file="coverage-data.integration-$CI_TEST_SHARD"
+          .github/scripts/run_test_shard.py
           "$CI_TEST_SHARD" "$CI_TEST_SHARD_COUNT" -m "not unit" --durations=30 --durations-min=0.1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-data-integration-${{ matrix.shard }}
+          path: coverage-data.integration-${{ matrix.shard }}
+          if-no-files-found: error
+          overwrite: true
+
+  coverage:
+    name: Cobertura de linhas e ramificações
+    runs-on: ubuntu-latest
+    needs: [unit, test_shards]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-data-*
+          merge-multiple: true
+
+      - name: Gerar relatório
+        run: |
+          pip install poetry==2.1.3
+          poetry install --only dev --no-root
+          poetry run coverage combine --data-file=coverage-data
+          poetry run coverage report --data-file=coverage-data --format=markdown >> "$GITHUB_STEP_SUMMARY"
+          poetry run coverage html --data-file=coverage-data
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: htmlcov/
+          if-no-files-found: error
+          overwrite: true
 
   test:
     name: Lint e testes
     runs-on: ubuntu-latest
-    needs: [lint, unit, test_shards]
+    needs: [lint, unit, test_shards, coverage]
     if: ${{ always() }}
     steps:
       - name: Verificar resultado do lint e dos testes
@@ -120,8 +166,9 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           UNIT_RESULT: ${{ needs.unit.result }}
           TEST_RESULT: ${{ needs.test_shards.result }}
+          COVERAGE_RESULT: ${{ needs.coverage.result }}
         run: |
-          if [[ "$LINT_RESULT" != success || "$UNIT_RESULT" != success || "$TEST_RESULT" != success ]]; then
-            echo "Lint=$LINT_RESULT Unitários=$UNIT_RESULT Integração=$TEST_RESULT"
+          if [[ "$LINT_RESULT" != success || "$UNIT_RESULT" != success || "$TEST_RESULT" != success || "$COVERAGE_RESULT" != success ]]; then
+            echo "Lint=$LINT_RESULT Unitários=$UNIT_RESULT Integração=$TEST_RESULT Cobertura=$COVERAGE_RESULT"
             exit 1
           fi

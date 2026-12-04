@@ -11,16 +11,18 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from pypdf import PdfWriter
-from sqlalchemy import event, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import event, func, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
+from sqlmodel import select
 
 from app.const.config import settings
 from app.db.db import async_engine
+from app.models import VersaoSubmissaoFinal
 from app.services import mentoria
 from tests.conftest import limpar_versoes_finais
-from tests.test_atribuicoes_mentor import headers, s
+from tests.test_atribuicoes_mentor import headers, s, substituir
 from tests.test_painel_mentor import acompanhar, calendario, organizacao
 
 __all__ = ["s", "calendario", "organizacao"]
@@ -188,6 +190,93 @@ def test_permissoes_e_acesso_cruzado(client, final, s):
     caminho = f"/equipes/{s.equipes[1]}/mentoria/submissao-final/versoes/{versao['versao_id']}"
     assert client.get(caminho, headers=headers(outro)).status_code == 404
     assert client.get(final.url + f"/versoes/{uuid4()}", headers=headers(colega)).status_code == 404
+
+
+def test_consulta_e_download_respeitam_vinculo_atual(client, final, s, usuario_no_banco):
+    integrante = s.membro()
+    anterior, vigente = s.mentor(), s.mentor()
+    atribuicao = acompanhar(client, s, anterior)
+    envio = enviar(client, final)
+    assert envio.status_code == 201, envio.text
+    versao = envio.json()
+    troca = substituir(client, s, vigente, atribuicao)
+    assert troca.status_code == 200, troca.text
+    tecnico = usuario_no_banco(papel="COMITE_TECNICO", senha=None)
+    dev = usuario_no_banco(papel="DEV", senha=None)
+
+    for usuario in (integrante, vigente, s.organizador, s.cientifico, dev):
+        auth = headers(usuario)
+        detalhe = client.get(final.url, headers=auth)
+        assert detalhe.status_code == 200, detalhe.text
+        assert detalhe.json() == versao
+        for caminho in (final.url + "/relatorio", versao["relatorio"]["url"]):
+            relatorio = client.get(caminho, headers=auth)
+            assert relatorio.status_code == 200, relatorio.text
+            assert relatorio.content == pdf()
+
+    for usuario in (anterior, tecnico):
+        for caminho in (final.url, final.url + "/relatorio", versao["relatorio"]["url"]):
+            assert client.get(caminho, headers=headers(usuario)).status_code == 403
+
+
+def test_consultas_antes_do_primeiro_envio(client, final):
+    auth = headers(final.lider)
+    for caminho in ("", "/relatorio"):
+        assert client.get(final.url + caminho, headers=auth).status_code == 404
+    historico = client.get(final.url + "/versoes", headers=auth)
+    assert historico.status_code == 200
+    assert historico.json() == []
+    resposta = enviar(client, final, reenvio=True)
+    assert resposta.status_code == 409
+    assert "primeiro envio" in resposta.json()["detail"]
+    assert final.chamadas == []
+
+
+@pytest.mark.parametrize("reenvio", [False, True])
+def test_rollback_depois_do_flush_preserva_entrega_e_versoes(
+    client, final, s, sql, monkeypatch, reenvio
+):
+    original = None
+    if reenvio:
+        envio = enviar(client, final, chave="original")
+        assert envio.status_code == 201, envio.text
+        original = envio.json()
+
+    async def falhar_apos_gravar(db, entrega, versao_id):
+        total = await db.exec(
+            select(func.count())
+            .select_from(VersaoSubmissaoFinal)
+            .where(VersaoSubmissaoFinal.entrega_id == entrega.id)
+        )
+        assert total.one() == (2 if reenvio else 1)
+        raise IntegrityError(None, None, Exception("check constraint simulada depois do flush"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(mentoria, "avisar_submissao_final", falhar_apos_gravar)
+        resposta = enviar(client, final, reenvio=reenvio, chave="retry", arquivo=pdf(120))
+    assert resposta.status_code == 422, resposta.text
+
+    equipe = s.equipes[0]
+    estado = sql(
+        "SELECT (SELECT count(*) FROM entregas_mentoria WHERE equipe_id=:e) AS entregas,"
+        " (SELECT count(*) FROM submissoes_finais WHERE equipe_id=:e) AS identidades,"
+        " (SELECT count(*) FROM versoes_submissao_final v JOIN submissoes_finais s"
+        " ON s.entrega_id=v.entrega_id WHERE s.equipe_id=:e) AS versoes",
+        e=equipe,
+    )[0]
+    assert dict(estado) == dict.fromkeys(("entregas", "identidades", "versoes"), int(reenvio))
+    auth = headers(final.lider)
+    vigente = client.get(final.url, headers=auth)
+    if original is None:
+        assert vigente.status_code == 404
+    else:
+        assert vigente.json() == original
+        assert client.get(original["relatorio"]["url"], headers=auth).content == pdf()
+
+    nova = enviar(client, final, reenvio=reenvio, chave="retry", arquivo=pdf(120))
+    assert nova.status_code == 201, nova.text
+    assert nova.json()["numero_versao"] == (2 if reenvio else 1)
+    assert client.get(nova.json()["relatorio"]["url"], headers=auth).content == pdf(120)
 
 
 def test_revalidacao_separada_com_cooldown_e_sem_mutar_historico(client, final, monkeypatch, sql):

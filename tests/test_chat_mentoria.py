@@ -8,10 +8,12 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import event, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.const.config import settings
+from app.controllers import chat_mentoria as chat_controller
 from app.db.db import async_engine
 from tests.test_atribuicoes_mentor import headers, s, substituir
 from tests.test_painel_mentor import acompanhar, organizacao
@@ -194,6 +196,18 @@ def test_duas_organizacoes(client, s, cenario, organizacao, sql, usuario_no_banc
     sql("UPDATE usuarios SET organizacao_id=:o WHERE id=:u", o=org_b, u=cenario.mentor["id"])
     assert ler(client, cenario.mentor, s.equipes[0]).status_code == 404
     assert enviar(client, cenario.mentor, s.equipes[0]).status_code == 404
+
+
+def test_edicao_em_rascunho_preserva_privacidade_do_chat(client, s, cenario, sql):
+    equipe = s.equipes[0]
+    mandar(client, cenario.mentor, equipe)
+    sql("UPDATE hackathon SET status='RASCUNHO' WHERE id=:h", h=s.h)
+
+    restritas = _tentativas(client, cenario.integrante, equipe)
+    inexistentes = _tentativas(client, cenario.integrante, uuid4())
+    for restrita, inexistente in zip(restritas, inexistentes, strict=True):
+        assert restrita.status_code == inexistente.status_code == 404
+        assert restrita.json() == inexistente.json()
 
 
 def test_conta_pendente_recebe_403(client, s, cenario, usuario_no_banco):
@@ -617,6 +631,71 @@ def test_envios_simultaneos_com_a_mesma_chave(client, s, cenario, sql):
     assert total[0]["n"] == 1
 
 
+def test_corrida_com_a_mesma_chave_em_equipes_diferentes(client, s, cenario, monkeypatch):
+    equipes = s.equipes[:2]
+    acompanhar(client, s, cenario.mentor, equipes[1])
+    inserir = chat_controller.inserir
+    aguardando = asyncio.Event()
+    chegaram = 0
+
+    async def inserir_em_paralelo(db, mensagem):
+        nonlocal chegaram
+        chegaram += 1
+        if chegaram == 2:
+            aguardando.set()
+        # Ambos já consultaram a chave sem encontrá-la, sob locks de equipes diferentes.
+        await asyncio.wait_for(aguardando.wait(), timeout=10)
+        return await inserir(db, mensagem)
+
+    monkeypatch.setattr(chat_controller, "inserir", inserir_em_paralelo)
+
+    def enviar_com_chave(equipe):
+        return enviar(client, cenario.mentor, equipe, chave="chave-em-duas-equipes")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        respostas = dict(zip(equipes, pool.map(enviar_com_chave, equipes), strict=True))
+
+    assert sorted(r.status_code for r in respostas.values()) == [201, 409]
+    for equipe, resposta in respostas.items():
+        historico = ler(client, cenario.mentor, equipe)
+        assert historico.status_code == 200
+        if resposta.status_code == 201:
+            assert historico.json() == [resposta.json()]
+        else:
+            assert "Idempotency-Key" in resposta.json()["detail"]
+            assert historico.json() == []
+
+
+def test_mentor_substituido_durante_envio_perde_acesso(client, s, cenario, monkeypatch):
+    equipe = s.equipes[0]
+    novo_mentor = s.mentor()
+    autorizacao_inicial = Event()
+    retomar = Event()
+    travar = chat_controller.travar_equipe
+
+    async def aguardar_substituicao(db, equipe_id):
+        autorizacao_inicial.set()
+        assert await asyncio.to_thread(retomar.wait, 10)
+        await travar(db, equipe_id)
+
+    monkeypatch.setattr(chat_controller, "travar_equipe", aguardar_substituicao)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        envio = pool.submit(enviar, client, cenario.mentor, equipe)
+        try:
+            assert autorizacao_inicial.wait(timeout=10)
+            troca = substituir(client, s, novo_mentor, cenario.atribuicao)
+            assert troca.status_code == 200, troca.text
+        finally:
+            retomar.set()
+        resposta = envio.result(timeout=10)
+
+    assert resposta.status_code == 404
+    historico = ler(client, novo_mentor, equipe)
+    assert historico.status_code == 200
+    assert historico.json() == []
+
+
 # ---------- notificação ----------
 
 
@@ -628,6 +707,67 @@ def avisos(sql, usuario_id=None):
     if usuario_id is not None:
         return sql(consulta + " AND usuario_id=:u ORDER BY criado_em, id", u=usuario_id)
     return sql(consulta)
+
+
+def test_envio_sem_outros_destinatarios_grava_mensagem_sem_aviso(client, s, sql):
+    mentor = s.mentor()
+    equipe = s.equipes[0]
+    acompanhar(client, s, mentor, equipe)
+
+    mensagem = mandar(client, mentor, equipe)
+
+    assert ler(client, mentor, equipe).json() == [mensagem]
+    assert avisos(sql, mentor["id"]) == []
+
+
+def test_chat_reverte_insercao_quando_banco_recusa_envio(client, s, cenario, sql, monkeypatch):
+    equipe = s.equipes[0]
+    inserir = chat_controller.inserir
+
+    async def falhar(db, mensagem):
+        await inserir(db, mensagem)
+        raise IntegrityError(None, None, Exception("check constraint simulada"))
+
+    with monkeypatch.context() as patch:
+        patch.setattr(chat_controller, "inserir", falhar)
+        resposta = enviar(client, cenario.mentor, equipe, chave="apos-rollback")
+
+    assert resposta.status_code == 422
+    assert ler(client, cenario.mentor, equipe).json() == []
+    assert avisos(sql, cenario.integrante["id"]) == []
+    nova = mandar(client, cenario.mentor, equipe, chave="apos-rollback")
+    assert ler(client, cenario.integrante, equipe).json() == [nova | {"minha": False}]
+    assert len(avisos(sql, cenario.integrante["id"])) == 1
+
+
+@pytest.mark.parametrize("reconsulta_encontra", [True, False])
+def test_chat_trata_violacao_de_chave_quando_a_primeira_consulta_nao_encontra(
+    client, s, cenario, sql, monkeypatch, reconsulta_encontra
+):
+    equipe = s.equipes[0]
+    original = mandar(client, cenario.mentor, equipe, chave="reconsulta")
+    consultar = chat_controller.get_por_chave
+    consultas = 0
+
+    async def consulta_atrasada(db, autor_id, chave):
+        nonlocal consultas
+        consultas += 1
+        if consultas == 1 or not reconsulta_encontra:
+            return None
+        return await consultar(db, autor_id, chave)
+
+    monkeypatch.setattr(chat_controller, "get_por_chave", consulta_atrasada)
+    resposta = enviar(client, cenario.mentor, equipe, chave="reconsulta")
+
+    assert consultas == 2
+    if reconsulta_encontra:
+        assert resposta.status_code == 200
+        assert resposta.json() == original
+    else:
+        assert resposta.status_code == 400
+        assert "unique constraint" in resposta.json()["detail"]
+    assert ler(client, cenario.mentor, equipe).json() == [original]
+    assert len(avisos(sql, cenario.integrante["id"])) == 1
 
 
 def test_aviso_agrupado_sem_texto_para_os_outros_participantes(client, s, cenario, sql):
