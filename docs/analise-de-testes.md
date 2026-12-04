@@ -46,9 +46,32 @@ As verificações `ruff check .` e `ruff format --check .` passaram.
 | Linhas executáveis | 10.625 | 10.842 | **98,00%** |
 | Ramificações | 1.641 | 1.762 | **93,13%** |
 
-O percentual combinado exibido pelo Coverage.py é **97,32%**. Ainda faltam 217 linhas e 121
-ramificações. As maiores lacunas por linhas estão em `app/services/designacao_projeto_final.py`
-(22), `app/services/mentoria.py` (18) e `app/schemas/artefato.py` (17).
+Nessa rodada, o percentual combinado exibido pelo Coverage.py foi **97,32%**. Ficaram 217 linhas
+e 121 ramificações por exercitar. Os módulos com mais linhas descobertas eram
+`app/services/designacao_projeto_final.py` (22), `app/services/mentoria.py` (18) e
+`app/schemas/artefato.py` (17).
+
+### Segunda rodada de testes de equipes, convites e mentoria
+
+O commit `eeeeff3` acrescentou **23 cenários** aos testes de equipes, convites e atribuição de
+mentores. Os **531 casos das suítes relacionadas** passaram com PostgreSQL isolado. O lint e a
+verificação de formatação do Ruff também passaram.
+
+| Área | Cenários acrescentados |
+|---|---|
+| Equipes e membros | Recuperação de criação concorrente pela chave de idempotência, rollback de edição e de substituição da composição, preservação de membros legados e resposta quando a edição da equipe não é encontrada. |
+| Convites | Colisão de token sem gravação parcial, rollback de aceite junto com vínculo, termos e notificação, cancelamento de convite inexistente e consulta sem trava quando outra transação bloqueia a linha. |
+| Atribuição de mentores | Rollback de substituição com preservação da atribuição anterior, histórico de vínculos encerrados e isolamento de falhas ao marcar avisos da mentoria como lidos. |
+
+Os nove módulos medidos nesses fluxos chegaram a **100% de linhas e ramificações**. A cobertura
+abaixo combina a rodada de 531 casos com os dados da execução da suíte completa registrada acima.
+
+| Métrica de `app` | Exercitadas | Total | Antes | Depois |
+|---|---:|---:|---:|---:|
+| Linhas executáveis | 10.668 | 10.842 | 98,00% | **98,40%** |
+| Ramificações | 1.668 | 1.762 | 93,13% | **94,67%** |
+
+O percentual combinado é **97,87%**. Restam 174 linhas e 94 ramificações por exercitar.
 
 ### Como medir a cobertura
 
