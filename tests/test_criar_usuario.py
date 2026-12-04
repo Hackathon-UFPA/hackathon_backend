@@ -1,6 +1,9 @@
 """Script de apoio que cria o primeiro Organizador (app/scripts/criar_usuario.py)."""
 
 import asyncio
+import sys
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import HTTPException
@@ -10,6 +13,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.config import settings
 from app.const.enums import PapelUsuario
+from app.scripts import criar_usuario as script
 from app.scripts.criar_usuario import cadastrar
 from app.security.senha import senha_confere
 
@@ -66,3 +70,52 @@ def test_recusa_email_ja_cadastrado(novo_email):
         rodar_cadastro(email)
 
     assert erro.value.status_code == 409
+
+
+@pytest.mark.unit
+def test_cli_recusa_senhas_divergentes_antes_de_abrir_sessao(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["criar_usuario", "--email", "org@ufpa.br", "--nome", "Nina"])
+    senhas = iter(["segredo123", "outra-senha"])
+    monkeypatch.setattr(script.getpass, "getpass", lambda prompt: next(senhas))
+    sessao = MagicMock()
+    monkeypatch.setattr(script, "async_session", sessao)
+
+    with pytest.raises(SystemExit, match="As senhas não conferem"):
+        asyncio.run(script.main())
+
+    sessao.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "falha",
+    [None, ValueError("Senha fraca"), HTTPException(409, "O e-mail já existe")],
+    ids=["criado", "senha-fraca", "email-duplicado"],
+)
+def test_cli_usa_papel_padrao_e_fecha_engine(monkeypatch, capsys, falha):
+    email = "org@ufpa.br"
+    monkeypatch.setattr(sys, "argv", ["criar_usuario", "--email", email, "--nome", "Nina"])
+    monkeypatch.setattr(script.getpass, "getpass", lambda prompt: SENHA)
+    sessao = MagicMock()
+    monkeypatch.setattr(script, "async_session", lambda: sessao)
+    fechar = AsyncMock()
+    monkeypatch.setattr(script, "async_engine", SimpleNamespace(dispose=fechar))
+    conta = SimpleNamespace(email=email, papel=PapelUsuario.ORGANIZADOR)
+    criar = AsyncMock(return_value=conta, side_effect=falha)
+    monkeypatch.setattr(script, "cadastrar", criar)
+
+    if falha is None:
+        asyncio.run(script.main())
+        assert capsys.readouterr().out.strip() == f"Usuário criado: {email} (ORGANIZADOR)"
+    else:
+        with pytest.raises(SystemExit) as erro:
+            asyncio.run(script.main())
+        mensagem = falha.detail if isinstance(falha, HTTPException) else str(falha)
+        assert erro.value.code == mensagem
+        assert capsys.readouterr().out == ""
+
+    criar.assert_awaited_once_with(
+        sessao.__aenter__.return_value, email, "Nina", PapelUsuario.ORGANIZADOR, SENHA
+    )
+    sessao.__aexit__.assert_awaited_once()
+    fechar.assert_awaited_once()

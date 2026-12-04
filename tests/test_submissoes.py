@@ -6,6 +6,7 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from tests.test_convites import Cenario, com_token
 
@@ -256,6 +257,38 @@ def test_falha_apos_flush_nao_deixa_rascunho_parcial(client, propostas, monkeypa
 
     assert propostas.linhas() == []
     assert propostas.requisitar(client).status_code == 201
+
+
+@pytest.mark.parametrize("erro_de_integridade", [False, True])
+def test_patch_reverte_alteracao_quando_falha_depois_do_flush(
+    client, propostas, monkeypatch, erro_de_integridade
+):
+    from app.controllers.submissao import atualizar_submissao
+
+    criacao = propostas.requisitar(client, dados={"titulo": "Título original"})
+    assert criacao.status_code == 201, criacao.text
+    original = criacao.json()
+    alteracoes = {"titulo": "Título editado"}
+
+    async def falhar(db, proposta, dados):
+        await atualizar_submissao(db, proposta, dados)
+        if erro_de_integridade:
+            raise IntegrityError(None, None, Exception("check constraint simulada"))
+        raise RuntimeError("Falha após atualizar o rascunho")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.services.submissao.atualizar_submissao", falhar)
+        if erro_de_integridade:
+            resposta = propostas.requisitar(client, "patch", dados=alteracoes)
+            assert resposta.status_code == 422
+        else:
+            with pytest.raises(RuntimeError, match="Falha após atualizar"):
+                propostas.requisitar(client, "patch", dados=alteracoes)
+
+    assert propostas.requisitar(client, "get").json() == original
+    nova = propostas.requisitar(client, "patch", dados=alteracoes)
+    assert nova.status_code == 200, nova.text
+    assert nova.json()["titulo"] == alteracoes["titulo"]
 
 
 def test_patch_preserva_campos_omitidos_e_atualiza_ultimo_salvamento(client, propostas):

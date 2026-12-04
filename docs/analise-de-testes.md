@@ -4,6 +4,91 @@
 **Data do registro:** 26 de novembro de 2026  
 **Escopo:** testes automatizados existentes no repositório e os novos testes de submissão final.
 
+## Atualização de 4 de dezembro de 2026
+
+O catálogo abaixo preserva o registro de 26 de novembro. A revisão atual já inclui testes de chat,
+versionamento da submissão final, avaliações técnicas e resultado final. A proteção de projetos com
+avaliação técnica iniciada já está implementada. A suíte cobre o bloqueio de redistribuição e a
+preservação de designações vigentes.
+
+| Área | Cenários acrescentados |
+|---|---|
+| Submissão final | Consulta e PDF para integrantes, gestores, DEV e mentor vigente. Bloqueio para antigo mentor e avaliador técnico sem designação. Consulta antes do primeiro envio e reenvio prematuro. Rollback após a gravação da primeira versão ou de uma nova versão, com repetição segura da requisição. |
+| Proposta | Rollback de uma edição do rascunho depois do `flush`, com falha de integridade ou exceção inesperada. |
+| Chat | Concorrência entre equipes pela mesma chave de idempotência, rollback de envio e recuperação após violação da chave. Revogação do acesso do mentor substituído durante o envio, privacidade de edição em rascunho e envio sem outros destinatários. |
+| Calendário e entregas | Ordem dos marcos, unicidade e posição final, paginação, acesso por elegibilidade ou atribuição e preservação do prazo original após prorrogação. |
+| Avaliação técnica | Consulta e download da submissão final após redistribuição, com acesso para o novo avaliador e revogação para o anterior. |
+| Operação | Escoamento de lotes cheios, retorno após erro, desligamento e cancelamento do worker, resposta do `/health` com banco indisponível e tratamento de erros do CLI de cadastro. |
+
+### Comparação nos fluxos priorizados
+
+A medição inicial executou 138 casos existentes de chat, submissão final, versionamento e saúde.
+A segunda medição combina esses resultados com os 27 novos casos. A cobertura abaixo compara
+os mesmos módulos do backend nas duas medições.
+
+| Módulo | Linhas antes | Linhas depois | Ramificações antes | Ramificações depois |
+|---|---:|---:|---:|---:|
+| Serviço de chat | 92,75% | 100,00% | 86,36% | 97,73% |
+| Serviço de mentoria e submissão final | 59,49% | 92,28% | 40,00% | 80,00% |
+| Rotas de mentoria e submissão final | 87,01% | 100,00% | 100,00% | 100,00% |
+| Worker de e-mail | 35,00% | 100,00% | 0,00% | 100,00% |
+| Ciclo de vida do aplicativo | 77,27% | 100,00% | 50,00% | 100,00% |
+
+### Resultado da suíte completa
+
+Todos os **2.914 casos coletados** passaram nas execuções locais consolidadas. Foi usado
+PostgreSQL 18.1 em bancos isolados. Quatro testes que consultam o histórico de migrations passaram
+em uma execução separada, após o Flyway aplicar e validar as 38 migrations em um banco vazio.
+As verificações `ruff check .` e `ruff format --check .` passaram.
+
+| Métrica de `app` | Exercitadas | Total | Cobertura |
+|---|---:|---:|---:|
+| Linhas executáveis | 10.625 | 10.842 | **98,00%** |
+| Ramificações | 1.641 | 1.762 | **93,13%** |
+
+Nessa rodada, o percentual combinado exibido pelo Coverage.py foi **97,32%**. Ficaram 217 linhas
+e 121 ramificações por exercitar. Os módulos com mais linhas descobertas eram
+`app/services/designacao_projeto_final.py` (22), `app/services/mentoria.py` (18) e
+`app/schemas/artefato.py` (17).
+
+### Segunda rodada de testes de equipes, convites e mentoria
+
+O commit `eeeeff3` acrescentou **23 cenários** aos testes de equipes, convites e atribuição de
+mentores. Os **531 casos das suítes relacionadas** passaram com PostgreSQL isolado. O lint e a
+verificação de formatação do Ruff também passaram.
+
+| Área | Cenários acrescentados |
+|---|---|
+| Equipes e membros | Recuperação de criação concorrente pela chave de idempotência, rollback de edição e de substituição da composição, preservação de membros legados e resposta quando a edição da equipe não é encontrada. |
+| Convites | Colisão de token sem gravação parcial, rollback de aceite junto com vínculo, termos e notificação, cancelamento de convite inexistente e consulta sem trava quando outra transação bloqueia a linha. |
+| Atribuição de mentores | Rollback de substituição com preservação da atribuição anterior, histórico de vínculos encerrados e isolamento de falhas ao marcar avisos da mentoria como lidos. |
+
+Os nove módulos medidos nesses fluxos chegaram a **100% de linhas e ramificações**. A cobertura
+abaixo combina a rodada de 531 casos com os dados da execução da suíte completa registrada acima.
+
+| Métrica de `app` | Exercitadas | Total | Antes | Depois |
+|---|---:|---:|---:|---:|
+| Linhas executáveis | 10.668 | 10.842 | 98,00% | **98,40%** |
+| Ramificações | 1.668 | 1.762 | 93,13% | **94,67%** |
+
+O percentual combinado é **97,87%**. Restam 174 linhas e 94 ramificações por exercitar.
+
+### Como medir a cobertura
+
+Com o PostgreSQL exclusivo de testes criado e migrado, rode a suíte com a dependência de
+desenvolvimento `coverage` instalada. O `pyproject.toml` limita a medição a `app` e coleta linhas
+e ramificações. A análise de restrições das migrations SQL é feita pelos testes de integração.
+
+```powershell
+poetry run coverage run -m pytest
+poetry run coverage report -m
+poetry run coverage html
+```
+
+No Docker, os comandos equivalentes começam com `docker compose exec app coverage`. O CI combina
+os dados do job unitário e dos oito grupos de integração. O resumo fica no job **Cobertura de
+linhas e ramificações** e o HTML fica no artefato `coverage-report`.
+
 ## 1. Objetivo e escopo
 
 Este documento registra a organização e a finalidade dos testes automatizados do backend, identifica os testes adicionados para submissão final, registra a execução completa informada pela equipe e recomenda ações de qualidade para o time de desenvolvimento.
@@ -227,6 +312,8 @@ A equipe também executou `docker compose exec app ruff check .`, cujo resultado
 | `SADeprecationWarning` sobre expressão em `distinct()` | Consulta em `app/controllers/feedback_mentoria.py` | Atualizar a consulta para a API recomendada `postgresql.distinct_on` e validar equivalência da consulta no PostgreSQL.
 
 ## 7. Recomendações para o time de desenvolvimento
+
+As recomendações desta seção registram o diagnóstico de 26 de novembro. Veja a atualização no início do documento para os itens já tratados.
 
 | Prioridade | Ação recomendada | Motivação / critério de conclusão |
 |---|---|---|
