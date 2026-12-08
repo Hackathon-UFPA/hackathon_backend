@@ -116,13 +116,15 @@ da `main` no commit `71761b9`.
 | Área | Arquivos | Linhas | Ramificações |
 |---|---:|---:|---:|
 | Termos, regulamento, FAQ e tokens | 17 | 876/876 | 112/112 |
-| Notas e resultados | 20 | 1.025/1.025 | 156/156 |
+| Notas e resultados | 20 | 1.026/1.026 | 157/158 |
 | E-mails e notificações | 19 | 801/801 | 144/144 |
 | Artefatos e tratamento de erros | 5 | 58/58 | 6/6 |
 
-Os quatro grupos atingiram **100% de linhas e ramificações**. No conjunto de `app`, a cobertura
-combinada ficou em **98,33%**, com 133 linhas e 78 ramificações pendentes. A consolidação
-científica usa as duas opções do enum de recomendação, ambas exercitadas pelos testes.
+Termos, e-mails e artefatos atingiram **100% de linhas e ramificações**. Notas e resultados
+atingiu **100% de linhas e 99,37% de ramificações**. A transição restante é a saída do `elif`
+quando a recomendação difere de aprovação e reprovação. O enum do banco só admite essas
+duas opções, ambas exercitadas pelos testes. No conjunto de `app`, a cobertura combinada
+ficou em **98,32%**, com 133 linhas e 79 ramificações pendentes.
 
 ### Complemento ao catálogo de testes
 
@@ -153,8 +155,8 @@ repositório. `ComprovanteVinculoUpdate` e `instancia_nao_encontrada` também ap
 respectivas definições. Vale confirmar se fazem parte de algum contrato mantido antes de adicionar
 cobertura direta ou remover código. Em `app/services/resultado.py:151`, a transição `151→138`
 pressupõe uma recomendação diferente de aprovação e reprovação, embora a validação descarte
-`None` e o enum só tenha esses dois valores. Esse caminho pede simplificação depois de confirmar
-essa regra no modelo e no banco. Guardas de registros ausentes exigem a mesma conferência quando
+`None` e o enum só tenha esses dois valores. A condição explícita evita contar uma eventual
+nova opção do enum como reprovação. Guardas de registros ausentes exigem a mesma conferência quando
 a consulta anterior ou uma chave estrangeira já garante o registro.
 
 ### Linhas e ramificações pendentes por arquivo

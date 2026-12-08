@@ -148,7 +148,7 @@ async def _consolidar(
         proposta.notas.append(Decimal(designacao.nota))
         if designacao.recomendacao == RecomendacaoAvaliacao.APROVACAO:
             proposta.aprovacao += 1
-        else:
+        elif designacao.recomendacao == RecomendacaoAvaliacao.REPROVACAO:
             proposta.reprovacao += 1
 
     lista = list(propostas.values())
