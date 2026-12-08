@@ -6,9 +6,11 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.dialects import postgresql
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import FinalidadeToken
+from app.controllers.token_usuario import get_token_por_hash
 from app.models import TokenUsuario
 from app.services import token_usuario
 
@@ -33,6 +35,17 @@ def registro():
         token_hash=HASH,
         expira_em=AGORA + timedelta(minutes=1),
     )
+
+
+def test_consulta_por_hash_sem_solicitar_trava(db, registro):
+    db.exec.return_value = Mock(first=Mock(return_value=registro))
+
+    encontrado = asyncio.run(get_token_por_hash(db, HASH, registro.finalidade))
+
+    assert encontrado is registro
+    consulta = db.exec.await_args.args[0].compile(dialect=postgresql.dialect())
+    assert set(consulta.params.values()) == {HASH, registro.finalidade}
+    assert "FOR UPDATE" not in str(consulta)
 
 
 @pytest.mark.parametrize(

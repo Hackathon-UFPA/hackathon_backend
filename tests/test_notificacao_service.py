@@ -8,6 +8,7 @@ import pytest
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import CanalNotificacao, StatusEnvioNotificacao, TipoNotificacao
+from app.controllers.notificacao import inserir_ignorando_repetidas
 from app.models import Notificacao, NotificacaoResultado, ResultadoProposta
 from app.services import notificacao
 
@@ -17,6 +18,11 @@ pytestmark = pytest.mark.unit
 @pytest.fixture
 def db():
     return MagicMock(spec=AsyncSession)
+
+
+def test_lote_vazio_de_notificacoes_nao_consulta_o_banco(db):
+    assert asyncio.run(inserir_ignorando_repetidas(db, [])) == 0
+    db.exec.assert_not_awaited()
 
 
 def resultado_proposta():

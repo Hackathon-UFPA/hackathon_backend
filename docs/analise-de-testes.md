@@ -89,6 +89,126 @@ No Docker, os comandos equivalentes começam com `docker compose exec app covera
 os dados do job unitário e dos oito grupos de integração. O resumo fica no job **Cobertura de
 linhas e ramificações** e o HTML fica no artefato `coverage-report`.
 
+## Mapa de cobertura da main no commit `71761b9`
+
+O CI de 4 de dezembro de 2026 aprovou **2.937 casos**, sendo 622 unitários e 2.315 de integração
+em oito grupos. A coleta local encontrou **78 arquivos** `test_*.py` e os mesmos 2.937 casos.
+Os **622 casos unitários** também passaram na execução local.
+A medição combina os nove conjuntos de dados do CI e segue o escopo `app` definido no
+`pyproject.toml`. [Execução do CI](https://github.com/Hackathon-UFPA/hackathon_backend/actions/runs/47411736540).
+
+| Métrica | Exercitadas | Total | Cobertura | Faltam |
+|---|---:|---:|---:|---:|
+| Linhas executáveis | 10.668 | 10.842 | 98,40% | **174** |
+| Ramificações | 1.668 | 1.762 | 94,67% | **94** |
+| Total combinado | 12.336 | 12.604 | 97,87% | **268** |
+
+Há lacunas em **42 dos 255 arquivos medidos**. Os serviços de designação técnica e mentoria,
+juntos, concentram **32 das 94 ramificações** que faltam. Os testes de integração continuam
+verificando as migrations SQL, que ficam fora do percentual de `app`.
+
+### Cobertura após os novos testes
+
+A branch `test/lacunas-cobertura` acrescentou 30 casos unitários. Os **652 unitários** passaram
+localmente. A medição abaixo combina essa execução com os oito grupos de integração do CI
+da `main` no commit `71761b9`.
+
+| Área | Arquivos | Linhas | Ramificações |
+|---|---:|---:|---:|
+| Termos, regulamento, FAQ e tokens | 17 | 876/876 | 112/112 |
+| Notas e resultados | 20 | 1.025/1.025 | 156/156 |
+| E-mails e notificações | 19 | 801/801 | 144/144 |
+| Artefatos e tratamento de erros | 5 | 58/58 | 6/6 |
+
+Os quatro grupos atingiram **100% de linhas e ramificações**. No conjunto de `app`, a cobertura
+combinada ficou em **98,33%**, com 133 linhas e 78 ramificações pendentes. A consolidação
+científica usa as duas opções do enum de recomendação, ambas exercitadas pelos testes.
+
+### Complemento ao catálogo de testes
+
+Estes 11 arquivos da suíte atual ainda não aparecem no índice nominal histórico.
+
+| Arquivos em `tests/` | Fluxo exercitado |
+|---|---|
+| `test_avaliacao_tecnica.py`, `test_consolidacao_classificacao_tecnica.py` | Avaliação do projeto final, designação vigente, notas e consolidação da classificação. |
+| `test_calendario_mentoria.py`, `test_chat_mentoria.py`, `test_notificacoes_mentoria.py` | Marcos, acesso ao calendário, chat, histórico e notificações da mentoria. |
+| `test_versoes_submissao_final.py`, `test_migration_versoes_submissao_final.py` | Versionamento, acesso ao PDF, rollback e migração das submissões finais. |
+| `test_nota_final.py`, `test_nota_final_calculo.py`, `test_resultado_final.py` | Pesos, cálculo, visibilidade e homologação do resultado final. |
+| `test_worker_email.py` | Processamento em lotes, recuperação após falha e encerramento do worker. |
+
+### Cenários prioritários para novos testes
+
+| Área | Onde ampliar | Cenários a exercitar |
+|---|---|---|
+| Designações e avaliações | `test_designacao_projetos_finais.py`, `test_avaliacao_tecnica.py`, `test_avaliacao_designacoes.py`, `test_avaliacao_cientifica.py` | Exercitar uma designação cujo avaliador perdeu a elegibilidade antes do início da avaliação e outra cuja avaliação já começou. Confirmar a substituição da primeira e a preservação da segunda. Cobrir substituto inelegível ou impedido, projeto ou designação inexistente e critérios repetidos. Exercitar rollback de distribuir, redistribuir e substituir. |
+| Mentoria, entregas e chat | `test_calendario_mentoria.py`, `test_submissao_final.py`, `test_versoes_submissao_final.py`, `test_chat_mentoria.py`, `test_feedbacks_mentoria.py` | Testar prazo posterior ao fim da edição, alteração válida do prazo final antes da avaliação, calendário para participante sem equipe e envio parcial antes do início, sem treinamento concluído, por equipe inelegível ou para marco final. Exercitar a recuperação de colisões no feedback e o envio de mensagem de participante quando ainda não há mentor atribuído. |
+| Propostas, rubricas, temas e resultados | `test_submissoes.py`, `test_versionamento_proposta.py`, `test_rubrica.py`, `test_temas.py`, `test_resultado.py`, `test_nota_final.py`, `test_resultado_final.py` | Simular falha após o `flush` ou no `commit` durante envio, reenvio, publicação de rubrica e homologação. Verificar rollback e preservação de versões e notas anteriores. Cobrir colisão no número da versão, exclusão de tema referenciado e o caso de designação para proposta fora da lista de propostas enviadas, se admitido pelos dados legados. |
+| Comprovantes, inscrições e edição | `test_comprovantes.py`, `test_autodeclaracao.py`, `test_inscricao_service.py`, `test_hackathons_admin.py` | Cobrir colisão de comprovante ativo no reenvio, falhas ao aprovar ou recusar, rollback da autodeclaração e da inscrição, e bloqueio ao alterar a quantidade de avaliadores de edição encerrada. Usar o banco de testes para confirmar a ausência de gravações parciais. |
+| E-mail, termos e utilitários | `test_email_api.py`, `test_email_envio.py`, `test_email_provedores.py`, `test_token_usuario.py`, `test_conteudo_institucional.py`, `test_criar_usuario.py` | Exercitar acesso do DEV à administração de e-mails, falha inesperada no envio de convite de mentor sem persistir o conteúdo no erro nem no log, erro SMTP com código e sem texto, reordenação de FAQ sem mudança e consultas sem trava onde esse contrato for útil. Rodar `python -m app.scripts.criar_usuario --help` em subprocesso para verificar o ponto de entrada do CLI. |
+| Consultas com entrada vazia e validações pequenas | Testes unitários dos controladores e schemas correspondentes | Passar lista vazia às consultas de avaliações, designações e notificações e conferir que retornam vazio ou zero sem consultar o banco. Exercitar deduplicação de ODS na edição de tema, termo sem conteúdo e URL, e atualização de organização com site preenchido ou campos obrigatórios nulos. |
+
+Há trechos que pedem revisão de alcançabilidade antes de escrever testes. No commit medido,
+`app/schemas/artefato.py` e `app/exceptions/genericos.py` somam 22 linhas sem referências no
+repositório. `ComprovanteVinculoUpdate` e `instancia_nao_encontrada` também aparecem apenas nas
+respectivas definições. Vale confirmar se fazem parte de algum contrato mantido antes de adicionar
+cobertura direta ou remover código. Em `app/services/resultado.py:151`, a transição `151→138`
+pressupõe uma recomendação diferente de aprovação e reprovação, embora a validação descarte
+`None` e o enum só tenha esses dois valores. Esse caminho pede simplificação depois de confirmar
+essa regra no modelo e no banco. Guardas de registros ausentes exigem a mesma conferência quando
+a consulta anterior ou uma chave estrangeira já garante o registro.
+
+### Linhas e ramificações pendentes por arquivo
+
+Os números de linha se referem ao commit `71761b9`. Cada `A→B` indica uma transição
+da linha A para a linha B que a suíte não percorreu. Um teste pode cobrir várias linhas
+e ramificações da lista. Para verificar a meta, execute a suíte com a configuração de cobertura
+do projeto e confira `coverage report --fail-under=100` depois de consolidar os resultados.
+
+| Arquivo | Linhas | Ramificações | Linhas pendentes | Transições pendentes |
+|---|---:|---:|---|---|
+| `app/controllers/avaliacao_tecnica.py` | 1 | 1 | 26 | 25→26 |
+| `app/controllers/comprovante_vinculo.py` | 0 | 2 | — | 25→27, 81→83 |
+| `app/controllers/designacao_avaliacao.py` | 2 | 2 | 97, 104 | 96→97, 103→104 |
+| `app/controllers/designacao_projeto_final.py` | 2 | 2 | 105, 160 | 104→105, 159→160 |
+| `app/controllers/nota_final.py` | 1 | 1 | 167 | 166→167 |
+| `app/controllers/notificacao.py` | 1 | 1 | 33 | 32→33 |
+| `app/controllers/termo.py` | 0 | 1 | — | 46→48 |
+| `app/controllers/token_usuario.py` | 0 | 1 | — | 30→32 |
+| `app/controllers/usuario.py` | 1 | 2 | 32 | 30→32, 85→87 |
+| `app/exceptions/db.py` | 2 | 1 | 9, 30 | 25→30 |
+| `app/exceptions/genericos.py` | 5 | 0 | 1, 4-5, 8-9 | — |
+| `app/exceptions/projeto_final.py` | 1 | 0 | 41 | — |
+| `app/integrations/email.py` | 0 | 1 | — | 95→97 |
+| `app/schemas/artefato.py` | 17 | 0 | 1-2, 4, 6, 9-13, 16-19, 22-24, 26 | — |
+| `app/schemas/comprovante_vinculo.py` | 3 | 2 | 34-36 | 34→35, 34→36 |
+| `app/schemas/tema.py` | 1 | 0 | 50 | — |
+| `app/schemas/termo.py` | 1 | 1 | 21 | 20→21 |
+| `app/scripts/criar_usuario.py` | 1 | 1 | 76 | 75→76 |
+| `app/services/autodeclaracao.py` | 3 | 0 | 68-70 | — |
+| `app/services/avaliacao.py` | 5 | 3 | 61, 145, 149, 181-182 | 60→61, 144→145, 148→149 |
+| `app/services/avaliacao_tecnica.py` | 6 | 4 | 67, 146, 155, 179, 237-238 | 66→67, 145→146, 154→155, 178→179 |
+| `app/services/chat_mentoria.py` | 0 | 1 | — | 126→128 |
+| `app/services/comprovante_vinculo.py` | 11 | 2 | 113-115, 135-137, 192-193, 195-197 | 195→196, 195→197 |
+| `app/services/conteudo.py` | 0 | 1 | — | 212→216 |
+| `app/services/designacao_avaliacao.py` | 7 | 0 | 79-81, 141-142, 198-199 | — |
+| `app/services/designacao_projeto_final.py` | 22 | 13 | 91, 131-132, 161, 166-167, 200, 205-206, 261-262, 279, 284, 301, 303, 324-325, 367, 401-402, 412, 452 | 90→91, 160→161, 163→166, 166→158, 166→167, 199→200, 278→279, 283→284, 300→301, 302→303, 366→367, 411→412, 451→452 |
+| `app/services/email.py` | 1 | 1 | 111 | 110→111 |
+| `app/services/email_envio.py` | 0 | 1 | — | 106→109 |
+| `app/services/feedback_mentoria.py` | 4 | 3 | 72-73, 222, 231 | 221→222, 226→231, 229→231 |
+| `app/services/hackathon.py` | 10 | 2 | 85, 106-111, 126, 146-147 | 83→85, 125→126 |
+| `app/services/inscricao.py` | 4 | 2 | 52, 77, 187-188 | 51→52, 76→77 |
+| `app/services/mentor.py` | 2 | 3 | 105, 165 | 103→115, 104→105, 164→165 |
+| `app/services/mentoria.py` | 18 | 19 | 76, 105-106, 115, 117, 121, 123, 214, 239, 242, 245, 256, 264, 275, 279, 352, 442, 549 | 75→76, 104→105, 114→115, 116→117, 120→121, 122→123, 164→166, 209→214, 211→214, 238→239, 241→242, 244→245, 251→256, 263→264, 274→275, 278→279, 351→352, 441→442, 548→549 |
+| `app/services/nota_final.py` | 5 | 1 | 301-302, 362, 376-377 | 361→362 |
+| `app/services/organizacao.py` | 2 | 2 | 29, 31 | 28→29, 30→31 |
+| `app/services/regulamento.py` | 1 | 1 | 35 | 31→35 |
+| `app/services/resultado.py` | 3 | 2 | 141, 353-354 | 140→141, 151→138 |
+| `app/services/resultado_final.py` | 3 | 1 | 260, 293-294 | 259→260 |
+| `app/services/rubrica.py` | 9 | 4 | 70-72, 104, 137-138, 154, 171-172 | 70→71, 70→72, 103→104, 153→154 |
+| `app/services/submissao.py` | 10 | 5 | 120, 183, 224-226, 258-259, 302-303, 319 | 118→120, 182→183, 224→225, 224→226, 318→319 |
+| `app/services/tema.py` | 8 | 3 | 40-42, 56-58, 119-120 | 38→40, 40→41, 40→42 |
+| `app/services/termo.py` | 1 | 1 | 45 | 44→45 |
+
 ## 1. Objetivo e escopo
 
 Este documento registra a organização e a finalidade dos testes automatizados do backend, identifica os testes adicionados para submissão final, registra a execução completa informada pela equipe e recomenda ações de qualidade para o time de desenvolvimento.
