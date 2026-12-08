@@ -216,6 +216,15 @@ def test_mensagem_de_erro_traz_o_codigo_do_servidor_e_nunca_a_senha(smtp):
     assert SENHA_SMTP not in repr(provedor())
 
 
+def test_resposta_smtp_sem_texto_preserva_so_o_codigo(smtp):
+    smtp.erro = smtplib.SMTPResponseException(451, b"")
+
+    with pytest.raises(ErroEnvioTemporario) as falha:
+        enviar(provedor())
+
+    assert str(falha.value) == "SMTPResponseException 451"
+
+
 def test_erro_longo_do_servidor_e_cortado_em_500_caracteres(smtp):
     smtp.erro = smtplib.SMTPResponseException(451, b"x" * 5000)
 
