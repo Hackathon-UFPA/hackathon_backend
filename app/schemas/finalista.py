@@ -8,6 +8,7 @@ from app.models.finalista import (
     EstadoSelecaoFinalistas,
     FormatoApresentacaoFinalista,
 )
+from app.schemas.conteudo import DataUtc
 
 
 class ApresentacaoFinalistaCreate(BaseModel):
@@ -58,7 +59,7 @@ class FinalistaResponse(BaseModel):
     trilha_codigo: str
     posicao: int
     estado: EstadoFinalista
-    apresentacao_em: datetime
+    apresentacao_em: DataUtc
     local_ou_link: str
     formato: FormatoApresentacaoFinalista
 
@@ -76,7 +77,7 @@ class SelecaoFinalistasResponse(BaseModel):
     selecao_id: UUID | None = None
     estado: EstadoSelecaoFinalistas | None = None
     decidido_por: UUID | None = None
-    decidido_em: datetime | None = None
+    decidido_em: DataUtc | None = None
     total_notificacoes: int | None = None
     trilhas: list[TrilhaFinalistasResponse] = Field(default_factory=list)
 
@@ -92,6 +93,6 @@ class FinalistaEquipeResponse(BaseModel):
     trilha_codigo: str | None = None
     trilha_titulo: str | None = None
     posicao: int | None = None
-    apresentacao_em: datetime | None = None
+    apresentacao_em: DataUtc | None = None
     local_ou_link: str | None = None
     formato: FormatoApresentacaoFinalista | None = None

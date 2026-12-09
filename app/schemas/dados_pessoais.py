@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -15,6 +14,7 @@ from app.models.solicitacao_dados import (
     SituacaoSolicitacaoDados,
     TipoSolicitacaoDados,
 )
+from app.schemas.conteudo import DataUtc
 from app.schemas.usuario import UsuarioResponse
 
 
@@ -24,7 +24,7 @@ class VinculoEquipeResponse(BaseModel):
     equipe_nome: str | None
     funcao: FuncaoMembro | None
     tipo_integrante: TipoIntegrante
-    entrou_em: datetime | None
+    entrou_em: DataUtc | None
 
 
 class DeclaracaoPessoalResponse(BaseModel):
@@ -36,7 +36,7 @@ class DeclaracaoPessoalResponse(BaseModel):
     periodo: int | None
     organizacao: str | None
     cargo: str | None
-    declarada_em: datetime | None
+    declarada_em: DataUtc | None
 
 
 class ComprovantePessoalResponse(BaseModel):
@@ -46,8 +46,8 @@ class ComprovantePessoalResponse(BaseModel):
     tipo_vinculo: TipoIntegrante
     status: StatusComprovante
     motivo_recusa: str | None
-    enviado_em: datetime | None
-    validado_em: datetime | None
+    enviado_em: DataUtc | None
+    validado_em: DataUtc | None
 
 
 class AceitePessoalResponse(BaseModel):
@@ -57,11 +57,17 @@ class AceitePessoalResponse(BaseModel):
     tipo: TipoTermo
     versao: str
     titulo: str
-    aceito_em: datetime
+    aceito_em: DataUtc
+
+
+class PerfilPessoalResponse(UsuarioResponse):
+    email_confirmado_em: DataUtc | None = None
+    criado_em: DataUtc | None = None
+    atualizado_em: DataUtc | None = None
 
 
 class DadosPessoaisResponse(BaseModel):
-    perfil: UsuarioResponse
+    perfil: PerfilPessoalResponse
     equipes: list[VinculoEquipeResponse]
     declaracoes: list[DeclaracaoPessoalResponse]
     comprovantes: list[ComprovantePessoalResponse]
@@ -85,7 +91,7 @@ class RespostaSolicitacaoCreate(BaseModel):
 
 class EventoSolicitacaoResponse(BaseModel):
     tipo: EventoSolicitacaoDadosTipo
-    ocorrido_em: datetime
+    ocorrido_em: DataUtc
     mensagem: str
 
 
@@ -95,8 +101,8 @@ class SolicitacaoDadosResponse(BaseModel):
     hackathon_id: UUID
     tipo: TipoSolicitacaoDados
     situacao: SituacaoSolicitacaoDados
-    criada_em: datetime
-    respondida_em: datetime | None
+    criada_em: DataUtc
+    respondida_em: DataUtc | None
     resposta: str | None
     historico: list[EventoSolicitacaoResponse]
 

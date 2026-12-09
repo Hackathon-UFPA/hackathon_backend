@@ -31,11 +31,11 @@ from app.schemas.dados_pessoais import (
     DadosPessoaisResponse,
     DeclaracaoPessoalResponse,
     EventoSolicitacaoResponse,
+    PerfilPessoalResponse,
     SolicitacaoDadosAdminResponse,
     SolicitacaoDadosResponse,
     VinculoEquipeResponse,
 )
-from app.schemas.usuario import UsuarioResponse
 
 
 async def consultar_meus_dados_pessoais(
@@ -46,7 +46,7 @@ async def consultar_meus_dados_pessoais(
     comprovantes = await comprovantes_do_titular(db, usuario.id)
     aceites = await aceites_do_titular(db, usuario.id)
     return DadosPessoaisResponse(
-        perfil=UsuarioResponse.model_validate(usuario),
+        perfil=PerfilPessoalResponse.model_validate(usuario),
         equipes=[
             VinculoEquipeResponse(
                 equipe_id=equipe.id,
@@ -147,15 +147,16 @@ async def _exigir_vinculo(db: AsyncSession, usuario: Usuario, hackathon_id: UUID
 async def solicitar_dados(
     db: AsyncSession, usuario: Usuario, hackathon_id: UUID, tipo: TipoSolicitacaoDados
 ) -> SolicitacaoDadosResponse:
+    usuario_id = usuario.id
     await _exigir_vinculo(db, usuario, hackathon_id)
-    existente = await get_solicitacao_aberta(db, usuario.id, hackathon_id, tipo)
+    existente = await get_solicitacao_aberta(db, usuario_id, hackathon_id, tipo)
     if existente is not None:
         return await _resposta(db, existente)
     id_ = uuid4()
     solicitacao = SolicitacaoDadosPessoais(
         id=id_,
         protocolo=f"LGPD-{id_.hex.upper()}",
-        usuario_id=usuario.id,
+        usuario_id=usuario_id,
         hackathon_id=hackathon_id,
         tipo=tipo,
     )
@@ -166,7 +167,7 @@ async def solicitar_dados(
             EventoSolicitacaoDados(
                 solicitacao_id=id_,
                 tipo=EventoSolicitacaoDadosTipo.CRIADA,
-                ator_id=usuario.id,
+                ator_id=usuario_id,
                 mensagem="Solicitação registrada pelo titular.",
             )
         )
@@ -178,7 +179,7 @@ async def solicitar_dados(
     except IntegrityError:
         await db.rollback()
         # O índice parcial resolve dois pedidos simultâneos do mesmo tipo na mesma edição.
-        existente = await get_solicitacao_aberta(db, usuario.id, hackathon_id, tipo)
+        existente = await get_solicitacao_aberta(db, usuario_id, hackathon_id, tipo)
         if existente is not None:
             return await _resposta(db, existente)
         raise

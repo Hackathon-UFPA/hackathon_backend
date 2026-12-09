@@ -1,6 +1,6 @@
 import hashlib
 import json
-from datetime import UTC
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -8,7 +8,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import SituacaoResultadoFinal, TipoNotificacao
+from app.const.enums import SituacaoResultadoFinal, StatusHackathon, TipoNotificacao
 from app.controllers.finalista import (
     get_finalista_por_resultado,
     get_selecao,
@@ -31,6 +31,7 @@ from app.models import (
     TrilhaSelecaoFinalistas,
     Usuario,
 )
+from app.models.finalista import FormatoApresentacaoFinalista
 from app.schemas.finalista import (
     FinalistaEquipeResponse,
     FinalistaResponse,
@@ -39,6 +40,7 @@ from app.schemas.finalista import (
     TrilhaFinalistasResponse,
 )
 from app.services.equipe import consultar as consultar_equipe
+from app.validations.links import validar_link_https
 
 
 def _erro(mensagem: str, codigo: int = status.HTTP_409_CONFLICT) -> None:
@@ -132,6 +134,26 @@ async def selecionar_finalistas(
             await db.commit()
             return resposta
 
+        if hackathon.status == StatusHackathon.CANCELADO:
+            _erro("Não é possível selecionar finalistas de uma edição cancelada.")
+        agora = datetime.now(UTC)
+        if any(
+            agenda.apresentacao_em <= agora
+            for trilha in dados.trilhas
+            for agenda in trilha.apresentacoes
+        ):
+            _erro("As apresentações devem ter data e horário futuros.")
+        for trilha in dados.trilhas:
+            for agenda in trilha.apresentacoes:
+                if agenda.formato in (
+                    FormatoApresentacaoFinalista.ONLINE,
+                    FormatoApresentacaoFinalista.HIBRIDO,
+                ):
+                    try:
+                        validar_link_https(agenda.local_ou_link)
+                    except ValueError as error:
+                        raise HTTPException(422, detail=str(error)) from error
+
         homologacao = await get_homologacao_final(db, hackathon_id)
         if homologacao is None:
             _erro("Homologue o resultado final antes de selecionar finalistas.")
@@ -203,7 +225,7 @@ async def selecionar_finalistas(
                     "submissao_id": origem.submissao_id,
                     "finalista_id": finalista.id,
                     "trilha_codigo": finalista.trilha_codigo,
-                    "apresentacao_em": finalista.apresentacao_em,
+                    "apresentacao_em": finalista.apresentacao_em.replace(tzinfo=UTC),
                     "local_ou_link": finalista.local_ou_link,
                     "formato": finalista.formato,
                 }

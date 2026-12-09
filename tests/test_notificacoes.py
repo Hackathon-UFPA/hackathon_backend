@@ -157,9 +157,13 @@ def test_gravacoes_simultaneas_do_mesmo_fato_criam_um_so_aviso(sql, pessoas):
     assert [len(linhas(sql, p)) for p in pessoas] == [1, 1, 1]
 
 
-def test_resultado_nao_passa_pela_funcao_unica(pessoas):
-    with pytest.raises(ValueError, match="RF33"):
-        criar(pessoas[:1], TipoNotificacao.RESULTADO)
+@pytest.mark.parametrize(
+    "tipo",
+    [TipoNotificacao.RESULTADO, TipoNotificacao.RESULTADO_FINAL, TipoNotificacao.FINALISTA],
+)
+def test_resultado_nao_passa_pela_funcao_unica(pessoas, tipo):
+    with pytest.raises(ValueError, match="criado atomicamente"):
+        criar(pessoas[:1], tipo)
 
 
 def test_referencia_exige_tipo_e_id_juntos(pessoas):
@@ -238,10 +242,14 @@ def test_o_servico_de_notificacao_nao_depende_do_modulo_de_email():
 
 
 def test_todos_os_tipos_sao_aceitos(sql, pessoas):
-    # Os avisos de resultado só nascem na transação da homologação (RF33, BE-S6-12)
-    homologacao = {TipoNotificacao.RESULTADO, TipoNotificacao.RESULTADO_FINAL}
+    # RF33, resultado final e finalistas nascem na transação do respectivo fato gerador.
+    atomicos = {
+        TipoNotificacao.RESULTADO,
+        TipoNotificacao.RESULTADO_FINAL,
+        TipoNotificacao.FINALISTA,
+    }
     for tipo in TipoNotificacao:
-        if tipo not in homologacao:
+        if tipo not in atomicos:
             assert criar(pessoas[:1], tipo, f"teste:tipo:{tipo}") == 1
 
 

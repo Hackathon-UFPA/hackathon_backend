@@ -48,12 +48,20 @@ async def finalistas(
     description=(
         "BE-S7-01. Exige resultado final homologado. A quantidade é configurada por trilha; "
         "os projetos devem corresponder exatamente às primeiras posições oficiais. "
+        "Não aceita edição cancelada nem apresentações no passado. Apresentações online ou "
+        "híbridas exigem link HTTPS. "
         "Grava a decisão e avisa todos os integrantes na central na mesma transação. "
-        "Repetir o mesmo pedido devolve a seleção existente; conteúdo diferente responde 409."
+        "Repetir o mesmo pedido devolve a seleção existente mesmo após a data marcada ou o "
+        "cancelamento da edição; conteúdo diferente responde 409."
     ),
     responses=respostas_de_erro(
-        {401: "Sem autenticação", 403: "Sem acesso à edição", 404: "Edição inexistente",
-         409: "Resultado não homologado, ranking inválido ou seleção já concluída"}
+        {
+            401: "Sem autenticação",
+            403: "Sem acesso à edição",
+            404: "Edição inexistente",
+            409: "Edição cancelada, data passada, resultado indisponível ou seleção já concluída",
+            422: "Link online inválido ou corpo malformado",
+        }
     ),
 )
 async def selecionar(

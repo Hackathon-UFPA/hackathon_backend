@@ -33,7 +33,7 @@ O corpo informa **uma entrada por trilha que tenha projetos classificados**. Cad
 }
 ```
 
-`formato`: `PRESENCIAL`, `ONLINE` ou `HIBRIDO`. `apresentacao_em` exige fuso no pedido e é armazenado em UTC, conforme as demais datas do banco. `local_ou_link` deve conter o local ou o link utilizável. Um projeto não classificado, de outra trilha ou edição, ou uma posição fora do corte, responde 409. Campo desconhecido ou dado malformado responde 422. Sem homologação, responde 409. A seleção é única por edição; repetição do mesmo conteúdo normalizado devolve a seleção existente sem novos avisos, e conteúdo diferente responde 409.
+`formato`: `PRESENCIAL`, `ONLINE` ou `HIBRIDO`. `apresentacao_em` exige fuso no pedido, deve ser futura ao criar uma seleção e é armazenada em UTC, conforme as demais datas do banco. As respostas devolvem o horário com fuso UTC. `local_ou_link` aceita um local para apresentações presenciais; para `ONLINE` ou `HIBRIDO`, deve ser um link HTTPS válido pela política de links existente. Link inválido responde 422; data passada, hackathon cancelado, projeto não classificado, de outra trilha ou edição, ou posição fora do corte respondem 409. Campo desconhecido ou dado malformado responde 422. Sem homologação, responde 409. A seleção é única por edição; repetição do mesmo conteúdo normalizado devolve a seleção existente sem novos avisos, mesmo depois de a data marcada passar ou de a edição ser cancelada. Conteúdo diferente responde 409.
 
 ## Decisão, auditoria e integridade
 
@@ -43,7 +43,7 @@ A API trava a linha da edição, valida o prefixo do ranking homologado e grava 
 
 ## Avisos
 
-Cada integrante de equipe selecionada recebe um item `FINALISTA` na central, com `referencia = {"tipo": "FINALISTA", "id": finalista_id}` e chave `finalista:{finalista_id}:{equipe_id}`. `dados` traz IDs da edição, equipe, submissão e finalista, trilha e agenda. O texto e os dados não contêm dados pessoais, notas nem pareceres. A deduplicação é garantida por `(usuario_id, chave_idempotencia)`. O fluxo não produz e-mail: a política transacional vigente não aprova e-mail para este novo evento.
+Cada integrante de equipe selecionada recebe um item `FINALISTA` na central, com `referencia = {"tipo": "FINALISTA", "id": finalista_id}` e chave `finalista:{finalista_id}:{equipe_id}`. `dados` traz IDs da edição, equipe, submissão e finalista, trilha e agenda; `apresentacao_em` usa UTC com deslocamento explícito. O texto e os dados não contêm dados pessoais, notas nem pareceres. A deduplicação é garantida por `(usuario_id, chave_idempotencia)`. O fluxo não produz e-mail: a política transacional vigente não aprova e-mail para este novo evento.
 
 ## Decisões provisórias para Q15
 
