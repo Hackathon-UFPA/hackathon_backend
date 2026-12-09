@@ -132,9 +132,13 @@ async def listar_solicitacoes_da_edicao(
     )
     if situacao is not None:
         consulta = consulta.where(SolicitacaoDadosPessoais.situacao == situacao)
-    consulta = consulta.order_by(
-        col(SolicitacaoDadosPessoais.criada_em).desc(), col(SolicitacaoDadosPessoais.id)
-    ).limit(limite).offset(deslocamento)
+    consulta = (
+        consulta.order_by(
+            col(SolicitacaoDadosPessoais.criada_em).desc(), col(SolicitacaoDadosPessoais.id)
+        )
+        .limit(limite)
+        .offset(deslocamento)
+    )
     return list((await db.exec(consulta)).all())
 
 

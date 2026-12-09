@@ -110,9 +110,7 @@ async def solicitacoes_da_edicao(
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(ORGANIZADOR),
 ):
-    return await servico.listar_solicitacoes_admin(
-        db, hackathon_id, situacao, limite, deslocamento
-    )
+    return await servico.listar_solicitacoes_admin(db, hackathon_id, situacao, limite, deslocamento)
 
 
 @router_admin.get(
@@ -138,8 +136,12 @@ async def solicitacao_da_edicao(
     summary="Registrar resposta administrativa à solicitação",
     description="Grava a resposta e o evento histórico; não executa exclusão nem anonimização.",
     responses=respostas_de_erro(
-        {401: "Sem autenticação", 403: "Sem acesso à edição", 404: "Solicitação inexistente",
-         409: "Solicitação já respondida"}
+        {
+            401: "Sem autenticação",
+            403: "Sem acesso à edição",
+            404: "Solicitação inexistente",
+            409: "Solicitação já respondida",
+        }
     ),
 )
 async def responder(

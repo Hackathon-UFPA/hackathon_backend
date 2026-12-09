@@ -44,11 +44,17 @@ class ResultadoProjetoFinal(SQLModel, table=True):
     __tablename__ = "resultados_projeto_final"
     __table_args__ = (
         UniqueConstraint(
-            "id", "homologacao_id", "trilha_codigo", "posicao",
+            "id",
+            "homologacao_id",
+            "trilha_codigo",
+            "posicao",
             name="uq_resultados_projeto_final_origem_finalista",
         ),
         UniqueConstraint(
-            "homologacao_id", "trilha_codigo", "posicao", name="uq_resultados_projeto_final_posicao"
+            "homologacao_id",
+            "trilha_codigo",
+            "posicao",
+            name="uq_resultados_projeto_final_posicao",
         ),
         ForeignKeyConstraint(
             ["submissao_id", "equipe_id", "hackathon_id"],

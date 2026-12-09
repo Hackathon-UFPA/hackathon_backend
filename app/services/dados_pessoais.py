@@ -18,7 +18,7 @@ from app.controllers.dados_pessoais import (
     tem_vinculo_na_edicao,
     vinculos_da_equipe,
 )
-from app.controllers.hackathon import get_hackathon_by_id
+from app.controllers.equipe import get_hackathon_by_id
 from app.models import EventoSolicitacaoDados, SolicitacaoDadosPessoais, Usuario
 from app.models.solicitacao_dados import (
     EventoSolicitacaoDadosTipo,
@@ -113,9 +113,7 @@ async def _resposta(
         respondida_em=solicitacao.respondida_em,
         resposta=solicitacao.resposta,
         historico=[
-            EventoSolicitacaoResponse(
-                tipo=e.tipo, ocorrido_em=e.ocorrido_em, mensagem=e.mensagem
-            )
+            EventoSolicitacaoResponse(tipo=e.tipo, ocorrido_em=e.ocorrido_em, mensagem=e.mensagem)
             for e in await listar_eventos(db, solicitacao.id)
         ],
     )

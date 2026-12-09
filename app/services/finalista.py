@@ -9,13 +9,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import SituacaoResultadoFinal, StatusHackathon, TipoNotificacao
+from app.controllers.equipe import get_hackathon_by_id
 from app.controllers.finalista import (
     get_finalista_por_resultado,
     get_selecao,
     listar_finalistas,
     listar_trilhas,
 )
-from app.controllers.hackathon import get_hackathon_by_id, get_hackathon_para_atualizar
+from app.controllers.hackathon import get_hackathon_para_atualizar
 from app.controllers.membro_equipe import listar_membros
 from app.controllers.notificacao import inserir_ignorando_repetidas
 from app.controllers.resultado_final import (
@@ -102,9 +103,7 @@ async def _resposta(db: AsyncSession, selecao: SelecaoFinalistas) -> SelecaoFina
     )
 
 
-async def consultar_finalistas(
-    db: AsyncSession, hackathon_id: UUID
-) -> SelecaoFinalistasResponse:
+async def consultar_finalistas(db: AsyncSession, hackathon_id: UUID) -> SelecaoFinalistasResponse:
     if await get_hackathon_by_id(db, hackathon_id) is None:
         hackathon_nao_encontrado()
     selecao = await get_selecao(db, hackathon_id)
@@ -268,18 +267,23 @@ async def consultar_finalista_da_equipe(
     selecao = await get_selecao(db, equipe.hackathon_id)
     if selecao is None:
         return FinalistaEquipeResponse(
-            equipe_id=equipe.id, hackathon_id=equipe.hackathon_id,
-            selecao_concluida=False, selecionada=False,
+            equipe_id=equipe.id,
+            hackathon_id=equipe.hackathon_id,
+            selecao_concluida=False,
+            selecionada=False,
         )
     resultado = await get_resultado_final_da_equipe(db, selecao.homologacao_id, equipe.id)
     finalista = (
         await get_finalista_por_resultado(db, selecao.id, resultado.id)
-        if resultado is not None else None
+        if resultado is not None
+        else None
     )
     if finalista is None:
         return FinalistaEquipeResponse(
-            equipe_id=equipe.id, hackathon_id=equipe.hackathon_id,
-            selecao_concluida=True, selecionada=False,
+            equipe_id=equipe.id,
+            hackathon_id=equipe.hackathon_id,
+            selecao_concluida=True,
+            selecionada=False,
         )
     homologacao = await get_homologacao_final(db, equipe.hackathon_id)
     return FinalistaEquipeResponse(
