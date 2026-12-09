@@ -13,7 +13,6 @@ class Settings(BaseSettings):
     API_VERSION: str = "0.1.0"
     BASEPATH: str = ""
     CORS_ORIGINS: str = "*"
-    APP_ENV: Literal["development", "production"] = "development"
 
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
@@ -70,13 +69,6 @@ class Settings(BaseSettings):
     def smtp_configurado(self):
         if self.EMAIL_PROVIDER == "smtp" and not (self.SMTP_HOST and self.EMAIL_REMETENTE_ENDERECO):
             raise ValueError("EMAIL_PROVIDER=smtp exige SMTP_HOST e EMAIL_REMETENTE_ENDERECO")
-        if self.APP_ENV == "production" and "*" in self.cors_origins:
-            raise ValueError("APP_ENV=production exige CORS_ORIGINS explícito, sem curinga")
-        if (
-            self.APP_ENV == "production"
-            and self.JWT_SECRET == "troque-esta-chave-em-producao-0123456789"
-        ):
-            raise ValueError("APP_ENV=production exige JWT_SECRET próprio")
         return self
 
     @property

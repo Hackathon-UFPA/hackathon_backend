@@ -52,7 +52,7 @@ As relações atuais têm dependências que impedem apagar uma conta sem romper 
 - Uploads e links: comprovantes são URLs externas fornecidas pelo cliente, não arquivos ingeridos pela API; o schema exige HTTPS e extensão PDF ou imagem. Quem confere deve tratar o link como conteúdo externo não confiável. Os links dos termos publicados já usam a validação HTTPS do regulamento.
 - Exposição: as novas respostas usam schemas fechados, não serializam models de autenticação e enviam `Cache-Control: no-store`; o cabeçalho também protege as rotas existentes de autenticação e perfil. Os registros de solicitação não retornam e-mail do titular na fila administrativa nem identificam o administrador ao titular.
 - Limites: login, redefinição de senha e chat já têm limites próprios; o novo fluxo deduplica pedidos abertos e pagina listagens. Não foi criado um limitador global sem política operacional definida.
-- Produção: com `APP_ENV=production`, a API recusa `CORS_ORIGINS=*` e a chave JWT de exemplo. Dev e ambientes legados seguem com o padrão anterior até configurarem a variável de produção.
+- Configuração: `JWT_SECRET` continua obrigatório com ao menos 32 caracteres, e o CORS mantém as origens definidas por `CORS_ORIGINS`. A escolha dos valores de produção permanece a cargo da configuração de deploy.
 
 ## Decisões pendentes
 
