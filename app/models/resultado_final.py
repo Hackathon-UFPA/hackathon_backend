@@ -14,6 +14,11 @@ class HomologacaoResultadoFinal(SQLModel, table=True):
     """Homologação do resultado técnico definitivo (BE-S6-12). Uma por hackathon, imutável."""
 
     __tablename__ = "homologacoes_resultado_final"
+    __table_args__ = (
+        UniqueConstraint(
+            "id", "hackathon_id", name="uq_homologacoes_resultado_final_id_hackathon"
+        ),
+    )
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     hackathon_id: UUID = Field(foreign_key="hackathon.id", nullable=False, unique=True)
@@ -38,6 +43,10 @@ class ResultadoProjetoFinal(SQLModel, table=True):
 
     __tablename__ = "resultados_projeto_final"
     __table_args__ = (
+        UniqueConstraint(
+            "id", "homologacao_id", "trilha_codigo", "posicao",
+            name="uq_resultados_projeto_final_origem_finalista",
+        ),
         UniqueConstraint(
             "homologacao_id", "trilha_codigo", "posicao", name="uq_resultados_projeto_final_posicao"
         ),

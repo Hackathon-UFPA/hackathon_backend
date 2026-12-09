@@ -37,6 +37,7 @@ from .evento_mentoria import EventoNotificacaoMentoria
 from .faq_item import FaqItem
 from .fase_cronograma import FaseCronograma
 from .feedback_mentoria import FeedbackMentoria
+from .finalista import Finalista, SelecaoFinalistas, TrilhaSelecaoFinalistas
 from .hackathon import Hackathon
 from .marco_mentoria import MarcoMentoria
 from .material_treinamento import MaterialTreinamento
@@ -77,6 +78,9 @@ __all__ = [
     "Equipe",
     "FaqItem",
     "FeedbackMentoria",
+    "Finalista",
+    "SelecaoFinalistas",
+    "TrilhaSelecaoFinalistas",
     "FaseCronograma",
     "EventoNotificacaoMentoria",
     "Hackathon",

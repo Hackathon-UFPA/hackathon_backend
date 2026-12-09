@@ -80,8 +80,12 @@ async def notificar(
     Os tipos RESULTADO e RESULTADO_FINAL não passam por aqui: são criados junto da homologação
     (RF33, BE-S6-12), sem savepoint, para a homologação não existir sem o aviso.
     """
-    if tipo in (TipoNotificacao.RESULTADO, TipoNotificacao.RESULTADO_FINAL):
-        raise ValueError("O aviso de resultado é criado pela homologação (RF33, BE-S6-12).")
+    if tipo in (
+        TipoNotificacao.RESULTADO,
+        TipoNotificacao.RESULTADO_FINAL,
+        TipoNotificacao.FINALISTA,
+    ):
+        raise ValueError("Este aviso é criado atomicamente com a decisão que o originou.")
     if (referencia_tipo is None) != (referencia_id is None):
         raise ValueError("Informe o tipo e o id da referência juntos, ou nenhum dos dois.")
     destinatarios = list(dict.fromkeys(usuario_ids))

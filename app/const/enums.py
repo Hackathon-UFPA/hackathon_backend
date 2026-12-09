@@ -153,6 +153,7 @@ class TipoNotificacao(StrEnum):
     CHAT = "CHAT"  # nunca gera e-mail (RN32)
     PRAZO = "PRAZO"
     RESULTADO_FINAL = "RESULTADO_FINAL"  # resultado técnico definitivo (BE-S6-12)
+    FINALISTA = "FINALISTA"  # convocação para apresentação (BE-S7-01)
 
 
 class TipoOrganizacao(StrEnum):
