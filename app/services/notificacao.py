@@ -77,11 +77,15 @@ async def notificar(
     Um aviso não derruba a ação principal: se a gravação falhar, o erro vai para o log, nada é
     gravado (a escrita roda num savepoint, então a transação de quem chamou segue válida) e o
     retorno é None. Para o tipo CHAT (e qualquer outro) esta função nunca enfileira e-mail.
-    Os tipos RESULTADO e RESULTADO_FINAL não passam por aqui: são criados junto da homologação
-    (RF33, BE-S6-12), sem savepoint, para a homologação não existir sem o aviso.
+    RESULTADO (RF33), RESULTADO_FINAL e FINALISTA não passam por aqui: são criados junto
+    da respectiva decisão, sem savepoint, para ela não existir sem o aviso.
     """
-    if tipo in (TipoNotificacao.RESULTADO, TipoNotificacao.RESULTADO_FINAL):
-        raise ValueError("O aviso de resultado é criado pela homologação (RF33, BE-S6-12).")
+    if tipo in (
+        TipoNotificacao.RESULTADO,
+        TipoNotificacao.RESULTADO_FINAL,
+        TipoNotificacao.FINALISTA,
+    ):
+        raise ValueError("Este aviso é criado atomicamente com a decisão que o originou.")
     if (referencia_tipo is None) != (referencia_id is None):
         raise ValueError("Informe o tipo e o id da referência juntos, ou nenhum dos dois.")
     destinatarios = list(dict.fromkeys(usuario_ids))

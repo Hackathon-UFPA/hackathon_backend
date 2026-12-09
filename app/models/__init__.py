@@ -37,6 +37,7 @@ from .evento_mentoria import EventoNotificacaoMentoria
 from .faq_item import FaqItem
 from .fase_cronograma import FaseCronograma
 from .feedback_mentoria import FeedbackMentoria
+from .finalista import Finalista, SelecaoFinalistas, TrilhaSelecaoFinalistas
 from .hackathon import Hackathon
 from .marco_mentoria import MarcoMentoria
 from .material_treinamento import MaterialTreinamento
@@ -49,6 +50,7 @@ from .resultado import HomologacaoResultado, ResultadoProposta
 from .resultado_final import HomologacaoResultadoFinal, ResultadoProjetoFinal
 from .rubrica import Rubrica
 from .sessao_treinamento import SessaoTreinamento
+from .solicitacao_dados import EventoSolicitacaoDados, SolicitacaoDadosPessoais
 from .submissao import Submissao
 from .submissao_final import SubmissaoFinal, VerificacaoRepositorio, VersaoSubmissaoFinal
 from .tema import Tema
@@ -77,8 +79,12 @@ __all__ = [
     "Equipe",
     "FaqItem",
     "FeedbackMentoria",
+    "Finalista",
+    "SelecaoFinalistas",
+    "TrilhaSelecaoFinalistas",
     "FaseCronograma",
     "EventoNotificacaoMentoria",
+    "EventoSolicitacaoDados",
     "Hackathon",
     "HomologacaoResultado",
     "HomologacaoResultadoFinal",
@@ -97,6 +103,7 @@ __all__ = [
     "ResultadoProjetoFinal",
     "Rubrica",
     "SessaoTreinamento",
+    "SolicitacaoDadosPessoais",
     "Submissao",
     "SubmissaoFinal",
     "VersaoSubmissaoFinal",

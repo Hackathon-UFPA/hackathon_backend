@@ -29,6 +29,7 @@ class NotificacaoGenericaResponse(BaseModel):
         TipoNotificacao.CHAT,
         TipoNotificacao.PRAZO,
         TipoNotificacao.RESULTADO_FINAL,
+        TipoNotificacao.FINALISTA,
     ]
     titulo: str
     mensagem: str

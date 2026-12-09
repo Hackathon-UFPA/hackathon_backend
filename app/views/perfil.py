@@ -12,12 +12,13 @@ from app.schemas.perfil import (
     TrocaSenhaRequest,
 )
 from app.schemas.usuario import UsuarioResponse
+from app.security.cache import nao_armazenar_resposta
 from app.security.dependencias import usuario_atual
 from app.security.token import criar_token
 from app.services import perfil as servico
 from app.utils.openapi import respostas_de_erro
 
-router = APIRouter(prefix="/me", tags=["Perfil"])
+router = APIRouter(prefix="/me", tags=["Perfil"], dependencies=[Depends(nao_armazenar_resposta)])
 
 ERRO_401 = "Sem token, ou token inválido, vencido, encerrado ou de conta desativada"
 ERRO_SENHA = (

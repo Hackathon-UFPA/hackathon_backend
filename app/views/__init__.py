@@ -13,10 +13,14 @@ from app.views.comprovantes import router as comprovantes
 from app.views.conteudo import router as conteudo
 from app.views.conteudo import router_publico as conteudo_publico
 from app.views.convites import router as convites
+from app.views.dados_pessoais import router_admin as dados_pessoais_admin
+from app.views.dados_pessoais import router_titular as dados_pessoais_titular
 from app.views.emails import router as emails
 from app.views.equipe import router as equipes
 from app.views.equipe import router_publico as equipes_publico
 from app.views.feedback_mentoria import router as feedback_mentoria
+from app.views.finalistas import router_admin as finalistas_admin
+from app.views.finalistas import router_equipe as finalistas_equipe
 from app.views.hackathons import router as hackathons
 from app.views.hackathons import router_publico as hackathons_publico
 from app.views.health import router as health
@@ -96,4 +100,8 @@ router.include_router(nota_final_equipe)
 router.include_router(resultado_final_admin)
 router.include_router(resultado_final_publico)
 router.include_router(resultado_final_equipe)
+router.include_router(dados_pessoais_titular)
+router.include_router(dados_pessoais_admin)
+router.include_router(finalistas_admin)
+router.include_router(finalistas_equipe)
 router.include_router(notificacoes)
