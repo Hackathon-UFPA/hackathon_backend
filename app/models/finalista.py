@@ -1,26 +1,16 @@
 from datetime import datetime
-from enum import StrEnum
 from uuid import UUID, uuid4
 
 from sqlalchemy import ForeignKeyConstraint, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from app.const.enums import pg_enum
+from app.const.enums import (
+    EstadoFinalista,
+    EstadoSelecaoFinalistas,
+    FormatoApresentacaoFinalista,
+    pg_enum,
+)
 from app.db.defaults import AGORA_UTC
-
-
-class EstadoSelecaoFinalistas(StrEnum):
-    CONCLUIDA = "CONCLUIDA"
-
-
-class EstadoFinalista(StrEnum):
-    SELECIONADO = "SELECIONADO"
-
-
-class FormatoApresentacaoFinalista(StrEnum):
-    PRESENCIAL = "PRESENCIAL"
-    ONLINE = "ONLINE"
-    HIBRIDO = "HIBRIDO"
 
 
 class SelecaoFinalistas(SQLModel, table=True):

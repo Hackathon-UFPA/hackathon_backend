@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.finalista import (
+from app.const.enums import (
     EstadoFinalista,
     EstadoSelecaoFinalistas,
     FormatoApresentacaoFinalista,

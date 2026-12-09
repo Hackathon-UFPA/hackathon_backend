@@ -519,7 +519,7 @@ def test_falha_depois_do_aviso_desfaz_tambem_as_notificacoes(client, final, tecn
 
 @pytest.mark.unit
 def test_notificar_nao_aceita_o_aviso_do_resultado_final():
-    with pytest.raises(ValueError, match="homologação"):
+    with pytest.raises(ValueError, match="criado atomicamente"):
         asyncio.run(
             notificar(None, [uuid4()], TipoNotificacao.RESULTADO_FINAL, "T", "M", chave="x")
         )

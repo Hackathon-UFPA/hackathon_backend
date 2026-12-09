@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.enums import SituacaoSolicitacaoDados, TipoSolicitacaoDados
 from app.models import (
     AceiteTermo,
     AutodeclaracaoVinculo,
@@ -13,7 +14,6 @@ from app.models import (
     SolicitacaoDadosPessoais,
     Termo,
 )
-from app.models.solicitacao_dados import SituacaoSolicitacaoDados, TipoSolicitacaoDados
 
 
 async def vinculos_da_equipe(db: AsyncSession, usuario_id: UUID):

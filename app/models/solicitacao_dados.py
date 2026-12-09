@@ -1,27 +1,16 @@
 from datetime import datetime
-from enum import StrEnum
 from uuid import UUID, uuid4
 
 from sqlalchemy import Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from app.const.enums import pg_enum
+from app.const.enums import (
+    EventoSolicitacaoDados as TipoEventoSolicitacaoDados,
+    SituacaoSolicitacaoDados,
+    TipoSolicitacaoDados,
+    pg_enum,
+)
 from app.db.defaults import AGORA_UTC
-
-
-class TipoSolicitacaoDados(StrEnum):
-    ACESSO = "ACESSO"
-    EXCLUSAO = "EXCLUSAO"
-
-
-class SituacaoSolicitacaoDados(StrEnum):
-    ABERTA = "ABERTA"
-    RESPONDIDA = "RESPONDIDA"
-
-
-class EventoSolicitacaoDadosTipo(StrEnum):
-    CRIADA = "CRIADA"
-    RESPONDIDA = "RESPONDIDA"
 
 
 class SolicitacaoDadosPessoais(SQLModel, table=True):
@@ -55,8 +44,8 @@ class EventoSolicitacaoDados(SQLModel, table=True):
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     solicitacao_id: UUID = Field(foreign_key="solicitacoes_dados_pessoais.id", nullable=False)
-    tipo: EventoSolicitacaoDadosTipo = Field(
-        sa_type=pg_enum(EventoSolicitacaoDadosTipo, "evento_solicitacao_dados"),
+    tipo: TipoEventoSolicitacaoDados = Field(
+        sa_type=pg_enum(TipoEventoSolicitacaoDados, "evento_solicitacao_dados"),
         nullable=False,
     )
     ator_id: UUID = Field(foreign_key="usuarios.id", nullable=False)

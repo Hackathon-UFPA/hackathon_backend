@@ -8,7 +8,12 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import SituacaoResultadoFinal, StatusHackathon, TipoNotificacao
+from app.const.enums import (
+    FormatoApresentacaoFinalista,
+    SituacaoResultadoFinal,
+    StatusHackathon,
+    TipoNotificacao,
+)
 from app.controllers.equipe import get_hackathon_by_id
 from app.controllers.finalista import (
     get_finalista_por_resultado,
@@ -32,7 +37,6 @@ from app.models import (
     TrilhaSelecaoFinalistas,
     Usuario,
 )
-from app.models.finalista import FormatoApresentacaoFinalista
 from app.schemas.finalista import (
     FinalistaEquipeResponse,
     FinalistaResponse,

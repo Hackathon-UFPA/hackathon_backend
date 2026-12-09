@@ -4,15 +4,13 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.const.enums import (
+    EventoSolicitacaoDados as TipoEventoSolicitacaoDados,
     FuncaoMembro,
+    SituacaoSolicitacaoDados,
     StatusComprovante,
     TipoIntegrante,
-    TipoTermo,
-)
-from app.models.solicitacao_dados import (
-    EventoSolicitacaoDadosTipo,
-    SituacaoSolicitacaoDados,
     TipoSolicitacaoDados,
+    TipoTermo,
 )
 from app.schemas.conteudo import DataUtc
 from app.schemas.usuario import UsuarioResponse
@@ -90,7 +88,7 @@ class RespostaSolicitacaoCreate(BaseModel):
 
 
 class EventoSolicitacaoResponse(BaseModel):
-    tipo: EventoSolicitacaoDadosTipo
+    tipo: TipoEventoSolicitacaoDados
     ocorrido_em: DataUtc
     mensagem: str
 

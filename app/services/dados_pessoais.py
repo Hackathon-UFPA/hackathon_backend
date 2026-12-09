@@ -5,7 +5,12 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import PapelUsuario
+from app.const.enums import (
+    EventoSolicitacaoDados as TipoEventoSolicitacaoDados,
+    PapelUsuario,
+    SituacaoSolicitacaoDados,
+    TipoSolicitacaoDados,
+)
 from app.controllers.dados_pessoais import (
     aceites_do_titular,
     comprovantes_do_titular,
@@ -20,11 +25,6 @@ from app.controllers.dados_pessoais import (
 )
 from app.controllers.equipe import get_hackathon_by_id
 from app.models import EventoSolicitacaoDados, SolicitacaoDadosPessoais, Usuario
-from app.models.solicitacao_dados import (
-    EventoSolicitacaoDadosTipo,
-    SituacaoSolicitacaoDados,
-    TipoSolicitacaoDados,
-)
 from app.schemas.dados_pessoais import (
     AceitePessoalResponse,
     ComprovantePessoalResponse,
@@ -164,7 +164,7 @@ async def solicitar_dados(
         db.add(
             EventoSolicitacaoDados(
                 solicitacao_id=id_,
-                tipo=EventoSolicitacaoDadosTipo.CRIADA,
+                tipo=TipoEventoSolicitacaoDados.CRIADA,
                 ator_id=usuario_id,
                 mensagem="Solicitação registrada pelo titular.",
             )
@@ -254,7 +254,7 @@ async def responder_solicitacao(
         db.add(
             EventoSolicitacaoDados(
                 solicitacao_id=solicitacao.id,
-                tipo=EventoSolicitacaoDadosTipo.RESPONDIDA,
+                tipo=TipoEventoSolicitacaoDados.RESPONDIDA,
                 ator_id=organizador.id,
                 ocorrido_em=agora,
                 mensagem=resposta_texto,

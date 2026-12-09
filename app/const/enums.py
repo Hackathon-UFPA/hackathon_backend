@@ -129,6 +129,35 @@ class SituacaoResultadoFinal(StrEnum):
     NAO_APROVADO = "NAO_APROVADO"  # classificação técnica consolidada NAO_APROVADO
 
 
+class EstadoSelecaoFinalistas(StrEnum):
+    CONCLUIDA = "CONCLUIDA"
+
+
+class EstadoFinalista(StrEnum):
+    SELECIONADO = "SELECIONADO"
+
+
+class FormatoApresentacaoFinalista(StrEnum):
+    PRESENCIAL = "PRESENCIAL"
+    ONLINE = "ONLINE"
+    HIBRIDO = "HIBRIDO"
+
+
+class TipoSolicitacaoDados(StrEnum):
+    ACESSO = "ACESSO"
+    EXCLUSAO = "EXCLUSAO"
+
+
+class SituacaoSolicitacaoDados(StrEnum):
+    ABERTA = "ABERTA"
+    RESPONDIDA = "RESPONDIDA"
+
+
+class EventoSolicitacaoDados(StrEnum):
+    CRIADA = "CRIADA"
+    RESPONDIDA = "RESPONDIDA"
+
+
 class CanalNotificacao(StrEnum):
     PLATAFORMA = "PLATAFORMA"
     EMAIL = "EMAIL"  # reservado: depende da decisão Q16 e da infraestrutura de e-mail

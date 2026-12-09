@@ -3,10 +3,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import PapelUsuario
+from app.const.enums import PapelUsuario, SituacaoSolicitacaoDados
 from app.db.db import get_session
 from app.models import Usuario
-from app.models.solicitacao_dados import SituacaoSolicitacaoDados
 from app.schemas.dados_pessoais import (
     DadosPessoaisResponse,
     RespostaSolicitacaoCreate,
