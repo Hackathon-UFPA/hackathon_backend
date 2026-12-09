@@ -50,6 +50,7 @@ from .resultado import HomologacaoResultado, ResultadoProposta
 from .resultado_final import HomologacaoResultadoFinal, ResultadoProjetoFinal
 from .rubrica import Rubrica
 from .sessao_treinamento import SessaoTreinamento
+from .solicitacao_dados import EventoSolicitacaoDados, SolicitacaoDadosPessoais
 from .submissao import Submissao
 from .submissao_final import SubmissaoFinal, VerificacaoRepositorio, VersaoSubmissaoFinal
 from .tema import Tema
@@ -83,6 +84,7 @@ __all__ = [
     "TrilhaSelecaoFinalistas",
     "FaseCronograma",
     "EventoNotificacaoMentoria",
+    "EventoSolicitacaoDados",
     "Hackathon",
     "HomologacaoResultado",
     "HomologacaoResultadoFinal",
@@ -101,6 +103,7 @@ __all__ = [
     "ResultadoProjetoFinal",
     "Rubrica",
     "SessaoTreinamento",
+    "SolicitacaoDadosPessoais",
     "Submissao",
     "SubmissaoFinal",
     "VersaoSubmissaoFinal",

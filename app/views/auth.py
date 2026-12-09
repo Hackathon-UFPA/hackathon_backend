@@ -21,6 +21,7 @@ from app.schemas.perfil import (
     SessaoResponse,
 )
 from app.schemas.usuario import UsuarioResponse
+from app.security.cache import nao_armazenar_resposta
 from app.security.dependencias import bearer, usuario_atual
 from app.security.token import criar_token, segundos_restantes
 from app.services import perfil as servico_perfil
@@ -28,7 +29,9 @@ from app.services import recuperacao_senha
 from app.services.auth import autenticar, cadastrar_organizacao, cadastrar_participante
 from app.utils.openapi import respostas_de_erro
 
-router = APIRouter(prefix="/auth", tags=["Autenticação"])
+router = APIRouter(
+    prefix="/auth", tags=["Autenticação"], dependencies=[Depends(nao_armazenar_resposta)]
+)
 
 
 @router.post(
