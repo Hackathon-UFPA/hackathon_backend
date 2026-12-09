@@ -15,9 +15,7 @@ class HomologacaoResultadoFinal(SQLModel, table=True):
 
     __tablename__ = "homologacoes_resultado_final"
     __table_args__ = (
-        UniqueConstraint(
-            "id", "hackathon_id", name="uq_homologacoes_resultado_final_id_hackathon"
-        ),
+        UniqueConstraint("id", "hackathon_id", name="uq_homologacoes_resultado_final_id_hackathon"),
     )
 
     id: UUID = Field(default_factory=uuid4, primary_key=True)
