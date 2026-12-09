@@ -6,6 +6,8 @@ from sqlmodel import Field, SQLModel
 
 from app.const.enums import (
     EventoSolicitacaoDados as TipoEventoSolicitacaoDados,
+)
+from app.const.enums import (
     SituacaoSolicitacaoDados,
     TipoSolicitacaoDados,
     pg_enum,

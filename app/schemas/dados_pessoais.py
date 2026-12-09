@@ -5,6 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.const.enums import (
     EventoSolicitacaoDados as TipoEventoSolicitacaoDados,
+)
+from app.const.enums import (
     FuncaoMembro,
     SituacaoSolicitacaoDados,
     StatusComprovante,

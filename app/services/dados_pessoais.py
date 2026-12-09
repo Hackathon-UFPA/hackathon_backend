@@ -7,6 +7,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import (
     EventoSolicitacaoDados as TipoEventoSolicitacaoDados,
+)
+from app.const.enums import (
     PapelUsuario,
     SituacaoSolicitacaoDados,
     TipoSolicitacaoDados,
