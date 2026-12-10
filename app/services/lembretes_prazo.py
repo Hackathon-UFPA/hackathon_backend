@@ -83,7 +83,7 @@ class Prazo:
 
 
 def janela_vigente(prazo: datetime, agora: datetime) -> int | None:
-    """A janela (3, 2 ou 1) em que `agora` está, ou None se falta mais de 72 h ou o prazo já veio."""
+    """A janela (3, 2 ou 1) de `agora`, ou None se faltam mais de 72 h ou o prazo já veio."""
     falta = como_utc(prazo) - como_utc(agora)
     for janela, maximo, minimo in JANELAS:
         if minimo < falta <= maximo:

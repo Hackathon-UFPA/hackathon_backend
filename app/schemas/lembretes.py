@@ -13,7 +13,9 @@ class ExecucaoLembreteResponse(BaseModel):
     id: UUID
     hackathon_id: UUID
     origem: str = Field(description="`AGENDADOR` ou `MANUAL`")
-    referencia_agora: datetime = Field(description="O instante que a rodada usou como 'agora' (UTC)")
+    referencia_agora: datetime = Field(
+        description="O instante que a rodada usou como 'agora' (UTC)"
+    )
     iniciada_em: datetime
     concluida_em: datetime
     candidatos: int = Field(description="Pessoas com pendência que ainda não tinham o aviso")

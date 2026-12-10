@@ -3,7 +3,8 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import exists, func, not_, select as sa_select
+from sqlalchemy import exists, func, not_
+from sqlalchemy import select as sa_select
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -51,7 +52,9 @@ async def marcos_ate(db: AsyncSession, hackathon_id: UUID, inicio: datetime, fim
         MarcoMentoria.data_limite > inicio,
         MarcoMentoria.data_limite <= fim,
     )
-    return list((await db.exec(consulta.order_by(MarcoMentoria.data_limite, MarcoMentoria.id))).all())
+    return list(
+        (await db.exec(consulta.order_by(MarcoMentoria.data_limite, MarcoMentoria.id))).all()
+    )
 
 
 def _sem_aviso(chave: str):
@@ -105,7 +108,7 @@ async def pendentes_do_marco(
 async def pendentes_de_proposta(
     db: AsyncSession, hackathon_id: UUID, chave: str
 ) -> list[tuple[UUID, UUID]]:
-    """Equipes homologadas sem proposta enviada (inexistente ou em rascunho): todos os integrantes."""
+    """Equipes homologadas sem proposta enviada (ausente ou em rascunho): todos os integrantes."""
     consulta = _pendentes(
         hackathon_id,
         SituacaoEquipe.HOMOLOGADA,
@@ -150,7 +153,9 @@ async def listar_execucoes(
 
 
 async def contar_execucoes(db: AsyncSession, hackathon_id: UUID) -> int:
-    consulta = select(func.count()).select_from(ExecucaoLembrete).where(
-        ExecucaoLembrete.hackathon_id == hackathon_id
+    consulta = (
+        select(func.count())
+        .select_from(ExecucaoLembrete)
+        .where(ExecucaoLembrete.hackathon_id == hackathon_id)
     )
     return (await db.exec(consulta)).one()
