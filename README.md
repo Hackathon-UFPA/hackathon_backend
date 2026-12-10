@@ -34,6 +34,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [E-mails](docs/emails.md): fila de envio, provedor SMTP, templates em português e acompanhamento
 - [Mentores](docs/mentores.md): cadastro, convite seguro, ativação com perfil e termos, desativação (BE-S5-10)
 - [Central de notificações](docs/central-de-notificacoes.md): notificações in-app com leitura, contagem, idempotência e privacidade (BE-S5-04)
+- [Lembretes de prazo](docs/lembretes-de-prazo.md): agendador, janelas, deduplicação, fuso e execuções verificáveis (BE-S7-06)
 - [Atribuição de mentores](docs/atribuicao-mentores.md): equipes aprovadas, capacidade, histórico e notificações (BE-S5-11)
 - [Banco de dados](docs/banco-de-dados.md): tabelas, enums e migrations
 - [Guia de desenvolvimento](docs/desenvolvimento.md): como criar rotas, comandos e CI/CD
