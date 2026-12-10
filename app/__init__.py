@@ -127,4 +127,8 @@ tags = [
         "name": "E-mails",
         "description": "Fila de e-mails transacionais e reenvio dos que falharam (RNF28)",
     },
+    {
+        "name": "Lembretes de prazo",
+        "description": "Rodadas do agendador de lembretes e disparo manual idempotente (BE-S7-06)",
+    },
 ]

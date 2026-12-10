@@ -31,6 +31,7 @@ from .criterio_rubrica import CriterioRubrica
 from .designacao_avaliacao import DesignacaoAvaliacao
 from .designacao_projeto_final import ConflitoProjetoFinal, DesignacaoProjetoFinal
 from .email_outbox import EmailOutbox
+from .execucao_lembrete import ExecucaoLembrete
 from .entrega_mentoria import EntregaMentoria
 from .equipe import Equipe
 from .evento_mentoria import EventoNotificacaoMentoria
@@ -76,6 +77,7 @@ __all__ = [
     "ConflitoProjetoFinal",
     "EmailOutbox",
     "EntregaMentoria",
+    "ExecucaoLembrete",
     "Equipe",
     "FaqItem",
     "FeedbackMentoria",

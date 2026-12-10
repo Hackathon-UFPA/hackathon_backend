@@ -1,4 +1,5 @@
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,6 +65,20 @@ class Settings(BaseSettings):
     EMAIL_BACKOFF_MAX_SEGUNDOS: int = Field(default=1800, gt=0)
     # Um e-mail reservado e não concluído (worker caiu) volta para a fila depois deste prazo
     EMAIL_RESERVA_SEGUNDOS: int = Field(default=300, gt=0)
+
+    # BE-S7-06: agendador de lembretes de prazo. O fuso só afeta como o prazo aparece no texto;
+    # as janelas são calculadas em horas absolutas, sem depender dele.
+    LEMBRETES_WORKER_ATIVO: bool = True
+    LEMBRETES_INTERVALO_SEGUNDOS: int = Field(default=60, gt=0)
+    LEMBRETES_FUSO: str = "America/Belem"
+
+    @model_validator(mode="after")
+    def fuso_dos_lembretes_valido(self):
+        try:
+            ZoneInfo(self.LEMBRETES_FUSO)
+        except (ZoneInfoNotFoundError, ValueError) as erro:
+            raise ValueError(f"LEMBRETES_FUSO inválido: {self.LEMBRETES_FUSO}") from erro
+        return self
 
     @model_validator(mode="after")
     def smtp_configurado(self):
