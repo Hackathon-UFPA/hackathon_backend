@@ -158,6 +158,15 @@ class EventoSolicitacaoDados(StrEnum):
     RESPONDIDA = "RESPONDIDA"
 
 
+class ConjuntoExportacao(StrEnum):
+    """Conjuntos de dados que o Organizador exporta em CSV (BE-S7-08, RF63)."""
+
+    INSCRITOS = "INSCRITOS"
+    AVALIACOES = "AVALIACOES"
+    RESULTADOS_CIENTIFICOS = "RESULTADOS_CIENTIFICOS"
+    RESULTADOS_FINAIS = "RESULTADOS_FINAIS"
+
+
 class CanalNotificacao(StrEnum):
     PLATAFORMA = "PLATAFORMA"
     EMAIL = "EMAIL"  # reservado: depende da decisão Q16 e da infraestrutura de e-mail
