@@ -169,7 +169,6 @@ def test_consulta_agenda_do_topo_e_respeita_divulgacao(
     assert final.resultados_finais() == retrato
 
 
-@pytest.mark.xfail(strict=True, raises=StatementError, reason="A agenda é gravada sem fuso")
 def test_post_grava_o_topo_e_notifica_integrantes(client, final, selecao, tecnicas, sql):
     _homologar(client, final, tecnicas)
     vencedora = final.propostas[1]
