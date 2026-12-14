@@ -143,6 +143,19 @@ class FormatoApresentacaoFinalista(StrEnum):
     HIBRIDO = "HIBRIDO"
 
 
+class EstadoDecisaoPremiacao(StrEnum):
+    APROVADA = "APROVADA"
+
+
+class TipoEventoPremiacao(StrEnum):
+    PREMIO_CRIADO = "PREMIO_CRIADO"
+    PREMIO_ATUALIZADO = "PREMIO_ATUALIZADO"
+    PREMIO_REMOVIDO = "PREMIO_REMOVIDO"
+    PREMIO_ATRIBUIDO = "PREMIO_ATRIBUIDO"
+    ATRIBUICAO_REMOVIDA = "ATRIBUICAO_REMOVIDA"
+    PREMIACAO_APROVADA = "PREMIACAO_APROVADA"
+
+
 class TipoSolicitacaoDados(StrEnum):
     ACESSO = "ACESSO"
     EXCLUSAO = "EXCLUSAO"

@@ -45,6 +45,7 @@ from .membro_equipe import MembroEquipe
 from .nota_criterio_avaliacao import NotaCriterioAvaliacao
 from .notificacao import Notificacao, NotificacaoResultado
 from .organizacao import Organizacao
+from .premiacao import AtribuicaoPremio, DecisaoPremiacao, EventoPremiacao, Premio
 from .protocolo import Protocolo
 from .resultado import HomologacaoResultado, ResultadoProposta
 from .resultado_final import HomologacaoResultadoFinal, ResultadoProjetoFinal
@@ -79,7 +80,11 @@ __all__ = [
     "Equipe",
     "FaqItem",
     "FeedbackMentoria",
+    "AtribuicaoPremio",
+    "DecisaoPremiacao",
+    "EventoPremiacao",
     "Finalista",
+    "Premio",
     "SelecaoFinalistas",
     "TrilhaSelecaoFinalistas",
     "FaseCronograma",

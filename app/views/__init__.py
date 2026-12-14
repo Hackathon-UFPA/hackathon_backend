@@ -36,6 +36,7 @@ from app.views.organizacoes import router as organizacoes
 from app.views.painel_admin import router as painel_admin
 from app.views.painel_mentor import router as painel_mentor
 from app.views.perfil import router as perfil
+from app.views.premiacao import router as premiacao
 from app.views.regulamento import router as regulamento
 from app.views.resultado import router_admin as resultado_admin
 from app.views.resultado import router_equipe as resultado_equipe
@@ -106,4 +107,5 @@ router.include_router(dados_pessoais_admin)
 router.include_router(finalistas_admin)
 router.include_router(finalistas_equipe)
 router.include_router(painel_admin)
+router.include_router(premiacao)
 router.include_router(notificacoes)

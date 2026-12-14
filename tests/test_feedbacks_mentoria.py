@@ -7,10 +7,12 @@ from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.const.config import settings
+from app.services import feedback_mentoria
 from tests.test_atribuicoes_mentor import headers, s, substituir
 from tests.test_painel_mentor import acompanhar, calendario, detalhe, organizacao, painel
 
@@ -562,6 +564,52 @@ def test_pedidos_simultaneos_com_a_mesma_chave(client, s, cenario, sql):
         ]
         == 1
     )
+
+
+def test_feedback_de_edicao_em_rascunho_nao_aparece_para_integrante(client, s, cenario, sql):
+    equipe = s.equipes[0]
+    existente = criar(client, cenario, s)
+    sql("UPDATE hackathon SET status = 'RASCUNHO' WHERE id = :h", h=s.h)
+
+    oculto = ler(client, cenario.integrante, equipe)
+    inexistente = ler(client, cenario.integrante, uuid4())
+    assert oculto.status_code == inexistente.status_code == 404
+    assert oculto.json() == inexistente.json()
+    assert ler(client, s.organizador, equipe).json() == [existente]
+
+
+@pytest.mark.parametrize(
+    ("restricao", "status"),
+    [
+        ("check constraint simulada", 422),
+        ("unique constraint uq_feedbacks_mentoria_autor_chave", 400),
+    ],
+)
+def test_falha_sem_feedback_recuperavel_reverte_feedback_e_aviso(
+    client, s, cenario, sql, monkeypatch, restricao, status
+):
+    equipe = s.equipes[0]
+    chave = "nova-chave"
+    notificar = feedback_mentoria._notificar
+    feedbacks = []
+
+    async def falhar(db, usuario, feedback):
+        await notificar(db, usuario, feedback)
+        await db.flush()
+        feedbacks.append(feedback.id)
+        raise IntegrityError("confirmar feedback", {}, ValueError(restricao))
+
+    with monkeypatch.context() as contexto:
+        contexto.setattr(feedback_mentoria, "_notificar", falhar)
+        resposta = escrever(client, cenario.mentor, equipe, chave=chave)
+        assert resposta.status_code == status, resposta.text
+
+    assert ler(client, cenario.integrante, equipe).json() == []
+    (revertido,) = feedbacks
+    assert notificacoes(sql, revertido) == []
+    repetida = escrever(client, cenario.mentor, equipe, chave=chave)
+    assert repetida.status_code == 201, repetida.text
+    assert len(notificacoes(sql, repetida.json()["id"])) == 1
 
 
 # ---------- notificação ----------
