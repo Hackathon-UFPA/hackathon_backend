@@ -70,6 +70,20 @@ def limpar_versoes_finais(hackathon_id):
     )
 
 
+def limpar_exportacoes(hackathon_id):
+    """O registro das exportações é imutável; a limpeza dos testes desliga o gatilho dentro da
+    mesma transação, restrita ao banco de testes."""
+    assert executar_sql("SELECT current_database() AS nome")[0]["nome"].endswith("_test")
+    _executar_transacao(
+        (
+            "ALTER TABLE exportacoes_csv DISABLE TRIGGER tg_exportacoes_csv_imutavel",
+            "DELETE FROM exportacoes_csv WHERE hackathon_id = :h",
+            "ALTER TABLE exportacoes_csv ENABLE TRIGGER tg_exportacoes_csv_imutavel",
+        ),
+        {"h": hackathon_id},
+    )
+
+
 @pytest.fixture
 def sql():
     return executar_sql
