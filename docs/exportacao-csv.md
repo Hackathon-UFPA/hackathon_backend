@@ -137,7 +137,7 @@ no ClickUp), a evolução natural é gerar em segundo plano e avisar pela centra
 
 ## Registro das exportações (RF63, RNF18)
 
-Tabela `exportacoes_csv` (`V202612141000__exportacoes_csv.sql`). A linha nasce **antes** do
+Tabela `exportacoes_csv` (`V202612141100__exportacoes_csv.sql`). A linha nasce **antes** do
 primeiro trecho, com quem exportou, o conjunto e os filtros pedidos (só os valores informados,
 nunca os dados). Quando o último trecho é enviado, ela é fechada com `concluida_em` (UTC do
 servidor, RNF13) e `total_linhas` (sem o cabeçalho).
