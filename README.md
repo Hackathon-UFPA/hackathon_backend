@@ -36,6 +36,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Mentores](docs/mentores.md): cadastro, convite seguro, ativação com perfil e termos, desativação (BE-S5-10)
 - [Central de notificações](docs/central-de-notificacoes.md): notificações in-app com leitura, contagem, idempotência e privacidade (BE-S5-04)
 - [Atribuição de mentores](docs/atribuicao-mentores.md): equipes aprovadas, capacidade, histórico e notificações (BE-S5-11)
+- [Painel administrativo](docs/painel-administrativo.md): indicadores da edição e listas filtráveis de equipes, propostas e avaliações para o Organizador (BE-S7-04)
 - [Banco de dados](docs/banco-de-dados.md): tabelas, enums e migrations
 - [Guia de desenvolvimento](docs/desenvolvimento.md): como criar rotas, comandos e CI/CD
 - [Documentação da suíte de testes](docs/analise-de-testes.md): inventário dos testes existentes e novos, resultados da execução e recomendações de qualidade
@@ -75,6 +76,7 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Homologação e divulgação do resultado final | RF52, RF53, RN14, RN20, RN22, RN26, BE-S6-12 | Concluído na central in-app; posição divulgada só com autorização do Organizador e e-mail fora do escopo (ver [Resultado final](docs/resultado-final.md)) |
 | Premiação por trilha | RF55, RN21, Q15, BE-S7-02 | Concluído para o Organizador, sem divulgação; regras de Q15 provisórias até a validação do Squad 1 (ver [Premiação](docs/premiacoes.md)) |
 | Painel do mentor | RF41, RF39, RF42, RN16, BE-S6-04 | Concluído, com visibilidade restrita até a Q24 e sem sessões individuais, ainda não modeladas (ver [Painel do mentor](docs/painel-mentor.md)) |
+| Painel administrativo de indicadores e filtros | RF58, RF59, RNF08, RNF15, RNF25, BE-S7-04 | Concluído, sem tabela nova; o registro de acesso depende da auditoria BE-S7-10 (ver [Painel administrativo](docs/painel-administrativo.md)) |
 
 ### Notificação do resultado e somente leitura (BE-S4-12)
 

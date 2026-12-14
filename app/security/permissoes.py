@@ -64,3 +64,7 @@ PERFIS_QUE_ACOMPANHAM_TREINAMENTO = (PapelUsuario.ORGANIZADOR, PapelUsuario.COMI
 
 # Quem acompanha a fila de e-mails e pede o reenvio dos que falharam (RNF28). DEV passa sempre.
 PERFIS_QUE_ACOMPANHAM_EMAILS = (PapelUsuario.ORGANIZADOR,)
+
+# Quem consulta o painel administrativo de indicadores da edição (RF58, RF59, BE-S7-04). Só o
+# Organizador da organização dona da edição; DEV passa sempre. Ajustar aqui muda todas as rotas.
+PERFIS_QUE_ACOMPANHAM_PAINEL_ADMIN = (PapelUsuario.ORGANIZADOR,)

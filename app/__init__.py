@@ -134,4 +134,11 @@ tags = [
         "name": "E-mails",
         "description": "Fila de e-mails transacionais e reenvio dos que falharam (RNF28)",
     },
+    {
+        "name": "Painel administrativo",
+        "description": (
+            "Indicadores da edição e listas filtráveis de equipes, propostas e avaliações "
+            "(RF58, RF59)"
+        ),
+    },
 ]
