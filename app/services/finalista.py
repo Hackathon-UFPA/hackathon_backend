@@ -207,7 +207,7 @@ async def selecionar_finalistas(
                     resultado_final_id=origem.id,
                     trilha_codigo=pedido.codigo,
                     posicao=origem.posicao,
-                    apresentacao_em=agenda.apresentacao_em.astimezone(UTC).replace(tzinfo=None),
+                    apresentacao_em=agenda.apresentacao_em.astimezone(UTC),
                     local_ou_link=agenda.local_ou_link,
                     formato=agenda.formato,
                 )

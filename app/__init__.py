@@ -118,6 +118,13 @@ tags = [
         "description": "Homologação do resultado e divulgação das propostas aprovadas (RF31, RF32)",
     },
     {
+        "name": "Premiações",
+        "description": (
+            "Catálogo de prêmios por trilha, atribuição a finalistas e decisão do "
+            "Organizador (BE-S7-02)"
+        ),
+    },
+    {
         "name": "Nota final",
         "description": (
             "Pesos por comitê, composição da nota final e ranking por trilha (RF50, RF51)"
