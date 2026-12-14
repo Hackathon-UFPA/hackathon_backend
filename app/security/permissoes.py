@@ -46,6 +46,10 @@ def pode_trocar_papel(quem_gerencia: PapelUsuario, de: PapelUsuario, para: Papel
     )
 
 
+# Quem exporta dados em CSV (RF63, BE-S7-08). Só o Organizador da organização dona da edição; DEV
+# passa sempre. A exportação inclui dados pessoais de contato, então não se estende ao Comitê.
+PERFIS_QUE_EXPORTAM_DADOS = (PapelUsuario.ORGANIZADOR,)
+
 # Quem confere o comprovante de vínculo (RF21). A Q25 ainda não decidiu se é só o Organizador ou
 # também o Comitê Científico; enquanto isso os dois podem. Ajustar aqui muda todas as rotas.
 PERFIS_QUE_VALIDAM_COMPROVANTE = (PapelUsuario.ORGANIZADOR, PapelUsuario.COMITE_CIENTIFICO)
