@@ -18,6 +18,7 @@ from app.views.dados_pessoais import router_titular as dados_pessoais_titular
 from app.views.emails import router as emails
 from app.views.equipe import router as equipes
 from app.views.equipe import router_publico as equipes_publico
+from app.views.exportacao import router as exportacao
 from app.views.feedback_mentoria import router as feedback_mentoria
 from app.views.finalistas import router_admin as finalistas_admin
 from app.views.finalistas import router_equipe as finalistas_equipe
@@ -88,6 +89,7 @@ router.include_router(temas_hackathon)
 router.include_router(temas)
 router.include_router(rubrica)
 router.include_router(emails)
+router.include_router(exportacao)
 router.include_router(avaliacao_admin)
 router.include_router(avaliacao_avaliador)
 router.include_router(avaliacao_tecnica_admin)

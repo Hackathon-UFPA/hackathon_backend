@@ -124,6 +124,13 @@ tags = [
         ),
     },
     {
+        "name": "Exportação CSV",
+        "description": (
+            "Arquivos CSV de inscritos, avaliações e resultados, com filtros e registro de "
+            "cada exportação (RF63)"
+        ),
+    },
+    {
         "name": "E-mails",
         "description": "Fila de e-mails transacionais e reenvio dos que falharam (RNF28)",
     },
