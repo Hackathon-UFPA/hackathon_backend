@@ -7,10 +7,22 @@ RNF08, RNF15, RNF25). As rotas são somente de leitura e ficam na seção **Pain
 do `/docs`. Não há tabela nem migration nova: o painel agrega o que as outras entregas já
 gravam, e os índices existentes cobrem todos os filtros.
 
-> O texto de RF58 e RF59 não está no repositório (veja [Propostas](propostas.md)). O escopo
-> segue o card: usuários, equipes, propostas, submissões, avaliações, pendências e resultados,
-> com filtros por fase, tema e status. Se o requisito pedir outro indicador, ele entra como mais
-> uma consulta agrupada no [controller](../app/controllers/painel_admin.py).
+O escopo segue o card: usuários, equipes, propostas, submissões, avaliações, pendências e
+resultados, com filtros por fase, tema e status. Se o requisito pedir outro indicador, ele entra
+como mais uma consulta agrupada no [controller](../app/controllers/painel_admin.py).
+
+## Critérios do RF58
+
+O texto do requisito está no ClickUp (lista Requisitos > Backlog, "RF58 · Criar painel
+administrativo").
+
+| Critério | Situação |
+| --- | --- |
+| Só quem tem permissão administrativa acessa | Atendido: Organizador da organização dona da edição, e DEV |
+| Indicadores das principais fases e processos | Atendido pelo resumo e pelas pendências |
+| Dados refletem o estado atual do sistema | Atendido: nada é guardado nem colocado em cache, cada chamada consulta o banco |
+| Acesso aos módulos autorizados a partir do painel | Fora do backend: é a navegação do front-end (o RF58 tem a tag front-end). Cada pendência cita a lista que a detalha |
+| Acesso e ações registrados quando aplicável | Pendente: o painel só lê e não grava nada. O registro de acesso depende da auditoria dos fluxos críticos (BE-S7-10), que ainda não existe |
 
 ## Rotas
 

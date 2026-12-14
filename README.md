@@ -74,7 +74,7 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Ranking por trilha e composição da nota final | RF50, RF51, RN20, RN26, BE-S6-11 | Cálculo e API disponíveis. Ranking e divulgação dependem da BE-S6-10 e dos alinhamentos Q07 e Q23 (ver [Nota final](docs/nota-final.md)) |
 | Homologação e divulgação do resultado final | RF52, RF53, RN14, RN20, RN22, RN26, BE-S6-12 | Concluído na central in-app; posição divulgada só com autorização do Organizador e e-mail fora do escopo (ver [Resultado final](docs/resultado-final.md)) |
 | Painel do mentor | RF41, RF39, RF42, RN16, BE-S6-04 | Concluído, com visibilidade restrita até a Q24 e sem sessões individuais, ainda não modeladas (ver [Painel do mentor](docs/painel-mentor.md)) |
-| Painel administrativo de indicadores e filtros | RF58, RF59, RNF08, RNF15, RNF25, BE-S7-04 | Concluído, sem tabela nova; o texto de RF58 e RF59 ainda não está no repositório (ver [Painel administrativo](docs/painel-administrativo.md)) |
+| Painel administrativo de indicadores e filtros | RF58, RF59, RNF08, RNF15, RNF25, BE-S7-04 | Concluído, sem tabela nova; o registro de acesso depende da auditoria BE-S7-10 (ver [Painel administrativo](docs/painel-administrativo.md)) |
 
 ### Notificação do resultado e somente leitura (BE-S4-12)
 
