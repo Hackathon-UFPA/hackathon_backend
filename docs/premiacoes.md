@@ -2,7 +2,7 @@
 
 # Premiação por trilha — BE-S7-02
 
-RF55, RN21 e Q15. Catálogo de prêmios por edição e trilha, atribuição a finalistas, decisão do Organizador e histórico de auditoria. A fonte dos finalistas é a [seleção de finalistas](finalistas.md) (`finalista_id` é a referência estável). Nada daqui é público: nenhuma rota de equipe ou de visitante devolve prêmios, e nenhum aviso é criado. A divulgação fica para o card seguinte.
+RF55, RN21 e Q15. Catálogo de prêmios por edição e trilha, atribuição a finalistas, decisão do Organizador e histórico de auditoria. A fonte dos finalistas é a [seleção de finalistas](finalistas.md) (`finalista_id` é a referência estável). Nada daqui é público: nenhuma rota de equipe ou de visitante devolve prêmios, e nenhum aviso é criado. A divulgação é feita pela [publicação dos resultados](publicacao-resultados.md) (BE-S7-03).
 
 Todas as rotas são do Organizador da organização dona da edição (e DEV).
 
