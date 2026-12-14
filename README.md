@@ -30,6 +30,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Resultado](docs/resultado.md): homologação do resultado e propostas aprovadas públicas
 - [Nota final](docs/nota-final.md): pesos por comitê, composição da nota e ranking por trilha (BE-S6-11)
 - [Resultado final](docs/resultado-final.md): homologação do resultado técnico definitivo, painel privado da equipe, lista pública e aviso na central (BE-S6-12)
+- [Premiação por trilha](docs/premiacoes.md): catálogo de prêmios, atribuição a finalistas, decisão do Organizador e auditoria (BE-S7-02)
 - [Notificações e somente leitura](docs/notificacoes-e-somente-leitura.md): aviso do resultado às equipes e bloqueio de escrita das não aprovadas
 - [E-mails](docs/emails.md): fila de envio, provedor SMTP, templates em português e acompanhamento
 - [Mentores](docs/mentores.md): cadastro, convite seguro, ativação com perfil e termos, desativação (BE-S5-10)
@@ -72,6 +73,7 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Chat privado equipe–mentor | RF43, RF38, RF60, RN16, BE-S6-05 | Concluído, com Q30, acesso do gestor, tamanho e ritmo pendentes do grupo (ver [Chat da mentoria](docs/chat-mentoria.md)) |
 | Ranking por trilha e composição da nota final | RF50, RF51, RN20, RN26, BE-S6-11 | Cálculo e API disponíveis. Ranking e divulgação dependem da BE-S6-10 e dos alinhamentos Q07 e Q23 (ver [Nota final](docs/nota-final.md)) |
 | Homologação e divulgação do resultado final | RF52, RF53, RN14, RN20, RN22, RN26, BE-S6-12 | Concluído na central in-app; posição divulgada só com autorização do Organizador e e-mail fora do escopo (ver [Resultado final](docs/resultado-final.md)) |
+| Premiação por trilha | RF55, RN21, Q15, BE-S7-02 | Concluído para o Organizador, sem divulgação; regras de Q15 provisórias até a validação do Squad 1 (ver [Premiação](docs/premiacoes.md)) |
 | Painel do mentor | RF41, RF39, RF42, RN16, BE-S6-04 | Concluído, com visibilidade restrita até a Q24 e sem sessões individuais, ainda não modeladas (ver [Painel do mentor](docs/painel-mentor.md)) |
 
 ### Notificação do resultado e somente leitura (BE-S4-12)
