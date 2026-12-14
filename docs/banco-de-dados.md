@@ -142,6 +142,8 @@ Definidos como `ENUM` nativo no Postgres (migration) e espelhados em [`app/const
 | `tipo_notificacao` | `CONVITE`, `ACEITE`, `INSCRICAO`, `PROPOSTA`, `RESULTADO`, `MENTOR`, `CHAT`, `PRAZO` |
 | `tipo_email` | `CONFIRMACAO_EMAIL`, `RECUPERACAO_SENHA`, `DEFINICAO_SENHA`, `CONVITE_EQUIPE`, `INSCRICAO_CONCLUIDA`, `EQUIPE_HOMOLOGADA`, `PROTOCOLO_PROPOSTA`, `RESULTADO_PROPOSTA` |
 | `status_email` | `PENDENTE`, `ENVIANDO`, `ENVIADO`, `FALHA` |
+| `estado_decisao_premiacao` | `APROVADA` |
+| `tipo_evento_premiacao` | `PREMIO_CRIADO`, `PREMIO_ATUALIZADO`, `PREMIO_REMOVIDO`, `PREMIO_ATRIBUIDO`, `ATRIBUICAO_REMOVIDA`, `PREMIACAO_APROVADA` |
 
 Colunas preenchidas pelo banco (datas de envio/aceite, número do protocolo) usam `server_default` no model (`AGORA_UTC` em `app/db/defaults.py`), para o ORM não mandar `NULL` no insert.
 
@@ -175,3 +177,13 @@ permanente. Gatilhos impedem edição, exclusão ou truncamento das versões e t
 fixada. A API usa a última versão aceita como vigente; o Comitê usa a fixada após início da
 avaliação. Envios usam as travas existentes da edição/equipe, e avaliações fixam a versão
 sob a trava exclusiva do hackathon. Metadados usam consultas com PDF adiado e `raiseload`.
+
+## Premiação por trilha — BE-S7-02
+
+Migration aditiva `V202612141000__premiacao_por_trilha.sql` (migrations anteriores intactas):
+
+- `premios`: catálogo por edição e trilha (`nome`, `descricao`, `valor`). Índice único em `(hackathon_id, trilha_codigo, lower(btrim(nome)))` impede duplicidade.
+- `atribuicoes_premio`: um vencedor por prêmio e um prêmio por finalista. Chaves compostas ligam o prêmio e o finalista à mesma trilha (`finalistas` ganhou `uq_finalistas_id_trilha`), e um gatilho confere que o finalista é da mesma edição do prêmio.
+- `decisoes_premiacao`: decisão única e imutável do Organizador por edição, com totais e hash da observação. Gatilhos em `premios` e `atribuicoes_premio` recusam qualquer mudança depois dela, exceto a exclusão em cascata da própria edição.
+- `eventos_premiacao`: auditoria append-only (gatilho recusa `UPDATE`), sem chave para o prêmio, para sobreviver à exclusão dele.
+- Enums novos: `estado_decisao_premiacao` (`APROVADA`) e `tipo_evento_premiacao`.
