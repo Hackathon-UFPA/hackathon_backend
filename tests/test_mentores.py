@@ -501,6 +501,38 @@ def test_alterar_email_exige_nova_ativacao(
     assert ativar(client, sql, mentor, termos_mentor).status_code == 200
 
 
+def test_edicao_do_email_equivalente_preserva_convite_e_troca_exige_edicao(
+    client, sql, criar_mentor, gestor, termos_mentor, novo_email
+):
+    mentor = criar_mentor()
+    token = token_do_email(sql, mentor)
+    url = f"/admin/mentores/{mentor['id']}"
+    auth = headers(gestor)
+
+    equivalente = client.patch(url, headers=auth, json={"email": mentor["email"].upper()})
+    assert equivalente.status_code == 200, equivalente.text
+    assert equivalente.json()["email"] == mentor["email"]
+    alterado = client.patch(url, headers=auth, json={"email": novo_email()})
+    assert alterado.status_code == 422, alterado.text
+    assert "Informe a edição" in alterado.json()["detail"]
+    assert estado(sql, mentor)["email"] == mentor["email"]
+    assert ativar(client, sql, mentor, termos_mentor, token=token).status_code == 200
+
+
+def test_mentor_legado_sem_capacidade_nao_consume_convite(client, sql, criar_mentor, termos_mentor):
+    mentor = criar_mentor()
+    token = token_do_email(sql, mentor)
+    sql("UPDATE usuarios SET max_equipes = NULL WHERE id = :u", u=UUID(mentor["id"]))
+
+    resposta = ativar(client, sql, mentor, termos_mentor, token=token)
+    assert resposta.status_code == 409, resposta.text
+    assert estado(sql, mentor)["ativo"] is False
+    assert sql("SELECT id FROM aceites_termos WHERE usuario_id = :u", u=UUID(mentor["id"])) == []
+
+    sql("UPDATE usuarios SET max_equipes = 2 WHERE id = :u", u=UUID(mentor["id"]))
+    assert ativar(client, sql, mentor, termos_mentor, token=token).status_code == 200
+
+
 def test_ativacoes_simultaneas_consumem_token_uma_vez(client, sql, criar_mentor, termos_mentor):
     mentor = criar_mentor()
     dados = {**PERFIL, **termos_mentor, "senha": SENHA, "token": token_do_email(sql, mentor)}

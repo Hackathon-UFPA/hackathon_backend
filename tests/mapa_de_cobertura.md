@@ -7,14 +7,16 @@ A comparação reúne esses dados com os testes novos executados localmente com
 Python 3.13, PostgreSQL 18.1 em UTC e as 40 migrations aplicadas pelo Flyway.
 Na primeira rodada, 54 dos 56 novos casos passaram e dois registraram as falhas esperadas
 descritas abaixo. Os 25 casos acrescentados na segunda rodada passaram.
+Na terceira rodada, os 45 novos casos passaram. As duas regressões de fuso continuaram
+reproduzíveis na mesma execução.
 O Coverage.py mede o código de `app`. Os testes de integração também exercitam
 restrições SQL das migrations, que ficam fora dessas métricas.
 
-| Métrica | Na main | Após a primeira rodada | Após a segunda rodada | Pendências |
-|---|---:|---:|---:|---:|
-| Linhas executáveis | 11066/11435 (96,77%) | 11319/11435 (98,99%) | 11349/11435 (99,25%) | 86 |
-| Ramificações | 1683/1850 (90,97%) | 1787/1850 (96,59%) | 1808/1850 (97,73%) | 42 |
-| Total combinado | 12749/13285 (95,97%) | 13106/13285 (98,65%) | 13157/13285 (99,04%) | 128 |
+| Métrica | Na main | Após a primeira rodada | Após a segunda rodada | Após a terceira rodada | Pendências |
+|---|---:|---:|---:|---:|---:|
+| Linhas executáveis | 11066/11435 (96,77%) | 11319/11435 (98,99%) | 11349/11435 (99,25%) | 11417/11435 (99,84%) | 18 |
+| Ramificações | 1683/1850 (90,97%) | 1787/1850 (96,59%) | 1808/1850 (97,73%) | 1842/1850 (99,57%) | 8 |
+| Total combinado | 12749/13285 (95,97%) | 13106/13285 (98,65%) | 13157/13285 (99,04%) | 13259/13285 (99,80%) | 26 |
 
 ## Cenários acrescentados
 
@@ -27,6 +29,11 @@ restrições SQL das migrations, que ficam fora dessas métricas.
 | [Mentoria](test_mentoria_lacunas.py) | Conflitos de integridade, ordem de gravação e aviso, registros removidos antes da trava, restrição de acesso ao calendário, equipes inexistentes e erro de revalidação sem alteração do histórico. |
 | [Designação técnica](test_designacao_tecnica_lacunas.py) | Edição inexistente, designação legada de proposta reprovada, ausência de PDF em designação antecipada, revalidação da designação removida e rollback de configuração, redistribuição, substituição e declaração de conflito. |
 | [Feedbacks da mentoria](test_feedbacks_mentoria.py) | Restrição de acesso em edição em rascunho e rollback de feedback e aviso em falha de integridade sem registro recuperável. |
+| [Catálogo](test_transacoes_catalogo.py) | Rollback no cadastro e na edição de hackathon, quantidade de avaliadores em edição encerrada, conflitos na gravação de rubrica e tema referenciado por proposta. A edição de tema também verifica a ordenação e a deduplicação dos ODS. |
+| [Participação](test_transacoes_participacao.py) | Rollback na conclusão de inscrição, autodeclaração, recusa e reenvio de comprovantes e envio e reenvio de propostas. Verifica consultas quando a edição ou o protocolo da proposta está ausente. |
+| [Avaliações](test_transacoes_avaliacao.py) | Critérios duplicados na API e após a validação do schema, envio científico sem rascunho, rubrica legada de outra edição, configuração técnica ausente e rollback de notas e designações. |
+| [Contratos do backend](test_contratos_pendentes.py) | Ajuda do CLI, conferência e leitura sem trava de comprovantes, notificação interna de chat sem atribuição, criação de usuário com falha de integridade, listagem global para DEV e atualização de organização. |
+| [Mentores](test_mentores.py) | E-mail equivalente preserva o convite, alteração de endereço exige indicar a edição e mentor legado sem capacidade pode reutilizar o convite após regularização. |
 
 ### Cobertura dos serviços da segunda rodada
 
@@ -53,16 +60,14 @@ da resposta LGPD continuam pendentes de correção no backend.
 
 ## O que ainda falta cobrir
 
-- Exercitar o caminho de sucesso de finalistas e LGPD assim que os dois erros de fuso
-  forem corrigidos. Validar notificações e concorrência entre decisões inéditas.
-- Ampliar os testes de rollback em edição de hackathon, inscrição,
-  autodeclaração e reenvio de proposta após uma falha inesperada.
-- Verificar a alcançabilidade de guardas em feedbacks e no chat. O serviço de chat só tenta
-  notificar depois de confirmar uma atribuição vigente. No feedback, o caso defensivo verifica
-  se o objeto recém-criado ainda está na sessão após o rollback.
-- Verificar a alcançabilidade de guardas duplicadas. Por exemplo, o controlador de
-  resultados já filtra projetos classificados, e o enum de recomendação da avaliação
-  científica contém apenas aprovação e reprovação.
+- O sucesso da seleção de finalistas e da resposta LGPD depende das correções de fuso
+  descritas acima. A seleção ainda precisa exercitar a confirmação dos avisos e a
+  concorrência entre decisões inéditas.
+- As guardas defensivas restantes protegem invariantes já garantidas fora do ponto de
+  execução. A consulta de finalistas filtra os projetos classificados. O PostgreSQL
+  vincula a avaliação técnica à rubrica publicada de projeto final da mesma edição e
+  admite uma rubrica por fase. A recomendação científica aceita aprovação e reprovação.
+  Em feedbacks, o rollback remove da sessão o objeto que acabou de ser inserido.
 
 ### Linhas e ramificações pendentes por arquivo
 
@@ -72,26 +77,9 @@ ramificação ainda sem execução. Um destino negativo representa a saída de u
 | Arquivo | Linhas pendentes | Ramificações pendentes | Linhas | Transições |
 |---|---:|---:|---|---|
 | `app/services/finalista.py` | 13 | 5 | 167, 221–224, 236–237, 253–258 | 166→167, 222→223, 222→253, 236→222, 236→237 |
-| `app/services/rubrica.py` | 9 | 4 | 70–72, 104, 137–138, 154, 171–172 | 70→71, 70→72, 103→104, 153→154 |
-| `app/services/hackathon.py` | 10 | 2 | 85, 106–111, 126, 146–147 | 83→85, 125→126 |
-| `app/services/tema.py` | 8 | 3 | 40–42, 56–58, 119–120 | 38→40, 40→41, 40→42 |
-| `app/services/submissao.py` | 6 | 4 | 120, 183, 226, 258–259, 319 | 118→120, 182→183, 224→226, 318→319 |
-| `app/services/avaliacao.py` | 5 | 3 | 61, 145, 149, 181–182 | 60→61, 144→145, 148→149 |
-| `app/services/avaliacao_tecnica.py` | 5 | 3 | 67, 155, 179, 237–238 | 66→67, 154→155, 178→179 |
-| `app/services/inscricao.py` | 4 | 2 | 52, 77, 187–188 | 51→52, 76→77 |
-| `app/schemas/comprovante_vinculo.py` | 3 | 2 | 34–36 | 34→35, 34→36 |
-| `app/services/comprovante_vinculo.py` | 4 | 1 | 135–137, 197 | 195→197 |
-| `app/services/designacao_avaliacao.py` | 5 | 0 | 79–81, 198–199 | — |
-| `app/services/mentor.py` | 2 | 3 | 105, 165 | 103→115, 104→105, 164→165 |
-| `app/services/organizacao.py` | 2 | 2 | 29, 31 | 28→29, 30→31 |
-| `app/controllers/usuario.py` | 1 | 2 | 32 | 30→32, 85→87 |
-| `app/services/autodeclaracao.py` | 3 | 0 | 68–70 | — |
 | `app/services/dados_pessoais.py` | 3 | 0 | 266–268 | — |
-| `app/controllers/comprovante_vinculo.py` | 0 | 2 | — | 25→27, 81→83 |
-| `app/scripts/criar_usuario.py` | 1 | 1 | 76 | 75→76 |
+| `app/services/avaliacao_tecnica.py` | 1 | 1 | 179 | 178→179 |
 | `app/services/feedback_mentoria.py` | 1 | 1 | 222 | 221→222 |
-| `app/schemas/tema.py` | 1 | 0 | 50 | — |
-| `app/services/chat_mentoria.py` | 0 | 1 | — | 126→128 |
 | `app/services/resultado.py` | 0 | 1 | — | 151→138 |
 
 ## Como reproduzir a medição local
