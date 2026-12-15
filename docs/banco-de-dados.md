@@ -187,3 +187,9 @@ Migration aditiva `V202612141000__premiacao_por_trilha.sql` (migrations anterior
 - `decisoes_premiacao`: decisão única e imutável do Organizador por edição, com totais e hash da observação. Gatilhos em `premios` e `atribuicoes_premio` recusam qualquer mudança depois dela, exceto a exclusão em cascata da própria edição.
 - `eventos_premiacao`: auditoria append-only (gatilho recusa `UPDATE`), sem chave para o prêmio, para sobreviver à exclusão dele.
 - Enums novos: `estado_decisao_premiacao` (`APROVADA`) e `tipo_evento_premiacao`.
+
+## Publicação dos resultados — BE-S7-03
+
+Migration aditiva `V202612141400__publicacao_resultados.sql`:
+
+- `publicacoes_resultado`: retrato público único por edição (`conteudo` em JSONB, com `trilhas` obrigatoriamente lista), autor, data UTC, `posicoes_divulgadas` e totais. Chaves compostas ligam a publicação à homologação do resultado final, à seleção de finalistas e à decisão da premiação da mesma edição (`selecoes_finalistas` e `decisoes_premiacao` ganharam `UNIQUE (id, hackathon_id)`). Gatilho recusa `UPDATE`.

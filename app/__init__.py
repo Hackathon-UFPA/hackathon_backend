@@ -125,6 +125,13 @@ tags = [
         ),
     },
     {
+        "name": "Publicação de resultados",
+        "description": (
+            "Publicação pública dos vencedores, prêmios e finalistas, com prévia e retrato "
+            "imutável (BE-S7-03)"
+        ),
+    },
+    {
         "name": "Nota final",
         "description": (
             "Pesos por comitê, composição da nota final e ranking por trilha (RF50, RF51)"

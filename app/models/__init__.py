@@ -48,6 +48,7 @@ from .notificacao import Notificacao, NotificacaoResultado
 from .organizacao import Organizacao
 from .premiacao import AtribuicaoPremio, DecisaoPremiacao, EventoPremiacao, Premio
 from .protocolo import Protocolo
+from .publicacao_resultado import PublicacaoResultado
 from .resultado import HomologacaoResultado, ResultadoProposta
 from .resultado_final import HomologacaoResultadoFinal, ResultadoProjetoFinal
 from .rubrica import Rubrica
@@ -86,6 +87,7 @@ __all__ = [
     "EventoPremiacao",
     "Finalista",
     "Premio",
+    "PublicacaoResultado",
     "SelecaoFinalistas",
     "TrilhaSelecaoFinalistas",
     "FaseCronograma",
