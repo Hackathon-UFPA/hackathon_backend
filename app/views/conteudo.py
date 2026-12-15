@@ -285,9 +285,9 @@ async def criar_fase(
     hackathon_id: UUID,
     dados: FaseCreate,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(gerencia_conteudo),
+    ator: Usuario = Depends(gerencia_conteudo),
 ):
-    fase = await service.criar_fase(db, hackathon_id, dados)
+    fase = await service.criar_fase(db, hackathon_id, dados, ator)
     return await _linha_da_fase(db, hackathon_id, fase.id)
 
 
@@ -308,9 +308,9 @@ async def editar_fase(
     fase_id: UUID,
     dados: FaseUpdate,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(gerencia_conteudo),
+    ator: Usuario = Depends(gerencia_conteudo),
 ):
-    await service.editar_fase(db, hackathon_id, fase_id, dados)
+    await service.editar_fase(db, hackathon_id, fase_id, dados, ator)
     return await _linha_da_fase(db, hackathon_id, fase_id)
 
 
@@ -326,9 +326,9 @@ async def excluir_fase(
     hackathon_id: UUID,
     fase_id: UUID,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(gerencia_conteudo),
+    ator: Usuario = Depends(gerencia_conteudo),
 ):
-    await service.excluir_fase(db, hackathon_id, fase_id)
+    await service.excluir_fase(db, hackathon_id, fase_id, ator)
 
 
 async def _linha_da_fase(db: AsyncSession, hackathon_id: UUID, fase_id: UUID):

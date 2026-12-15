@@ -25,6 +25,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import StatusHackathon
 from app.const.nota_final import CodigoPendenciaNotaFinal
 from app.controllers.hackathon import get_hackathon_para_atualizar
@@ -56,6 +57,7 @@ from app.schemas.nota_final import (
     TrilhaRankingResponse,
     VisibilidadeNotaFinalResponse,
 )
+from app.services import auditoria
 from app.services.equipe import consultar
 from app.services.resultado import media_das_notas
 from app.validations.inscricao import como_utc
@@ -274,7 +276,11 @@ async def consultar_pesos(db: AsyncSession, hackathon_id: UUID) -> PesosNotaFina
 
 
 async def configurar_pesos(
-    db: AsyncSession, hackathon_id: UUID, peso_cientifico: Decimal, peso_tecnico: Decimal
+    db: AsyncSession,
+    hackathon_id: UUID,
+    peso_cientifico: Decimal,
+    peso_tecnico: Decimal,
+    ator: Usuario,
 ) -> PesosNotaFinalResponse:
     """RN20: os pesos são definidos antes da abertura da avaliação. Com a linha do hackathon
     travada (a mesma da avaliação), nenhuma avaliação nasce no meio da troca. Depois da abertura,
@@ -290,9 +296,22 @@ async def configurar_pesos(
         if not iguais:
             if await _pesos_estao_travados(db, hackathon):
                 pesos_travados()
+            antes = auditoria.retrato(hackathon, ("peso_comite_cientifico", "peso_comite_tecnico"))
             hackathon.peso_comite_cientifico = peso_cientifico
             hackathon.peso_comite_tecnico = peso_tecnico
             db.add(hackathon)
+            auditoria.registrar_alteracao(
+                db,
+                acao=AcaoAuditoria.PESOS_ALTERADOS,
+                ator=ator,
+                referencia=ReferenciaAuditoria.EDICAO,
+                referencia_id=hackathon.id,
+                hackathon_id=hackathon.id,
+                antes=antes,
+                depois=auditoria.retrato(
+                    hackathon, ("peso_comite_cientifico", "peso_comite_tecnico")
+                ),
+            )
             await db.flush()
         resposta = await _resposta_pesos(db, hackathon)
         await db.commit()  # também solta a trava quando nada mudou
@@ -352,7 +371,7 @@ async def consultar_ranking(db: AsyncSession, hackathon_id: UUID) -> RankingResp
 
 
 async def definir_visibilidade(
-    db: AsyncSession, hackathon_id: UUID, visivel: bool
+    db: AsyncSession, hackathon_id: UUID, visivel: bool, ator: Usuario
 ) -> VisibilidadeNotaFinalResponse:
     """RN26: liberar a nota para as equipes exige pesos e nenhuma pendência, para ninguém ver
     uma nota provisória. Ocultar de novo vale a qualquer momento."""
@@ -366,6 +385,16 @@ async def definir_visibilidade(
             consolidado = await consolidar_ranking(db, hackathon)
             if consolidado.pendencias:
                 publicacao_com_pendencias(len(consolidado.pendencias))
+        auditoria.registrar_alteracao(
+            db,
+            acao=AcaoAuditoria.VISIBILIDADE_DA_NOTA_ALTERADA,
+            ator=ator,
+            referencia=ReferenciaAuditoria.EDICAO,
+            referencia_id=hackathon.id,
+            hackathon_id=hackathon.id,
+            antes=auditoria.retrato(hackathon, ("nota_final_visivel_equipes",)),
+            depois={"nota_final_visivel_equipes": visivel},
+        )
         hackathon.nota_final_visivel_equipes = visivel
         db.add(hackathon)
         await db.commit()

@@ -13,7 +13,8 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import StatusAvaliacao
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
+from app.const.enums import FaseRubrica, StatusAvaliacao
 from app.controllers.avaliacao_tecnica import (
     get_minha_avaliacao_tecnica,
     projetos_com_avaliacao_tecnica,
@@ -79,6 +80,7 @@ from app.schemas.designacao_projeto_final import (
     ProjetoFinalParaAvaliacaoResponse,
     SubstituicaoAvaliadorTecnicoCreate,
 )
+from app.services import auditoria
 from app.services.hackathon import STATUS_ENCERRADOS, validar_alteracao_da_quantidade_tecnica
 from app.services.mentoria import artefatos_submissao_final
 from app.services.resultado_final import exigir_resultado_final_aberto
@@ -118,14 +120,25 @@ async def _projetos_com_avaliacao_iniciada(
 
 
 async def configurar(
-    db: AsyncSession, hackathon_id: UUID, quantidade: int | None
+    db: AsyncSession, hackathon_id: UUID, quantidade: int | None, ator: Usuario
 ) -> ConfiguracaoAvaliacaoTecnicaResponse:
     """Só define o N das próximas distribuições; designações existentes ficam como estão."""
     try:
         hackathon = await _hackathon_travado(db, hackathon_id)
         await validar_alteracao_da_quantidade_tecnica(db, hackathon, quantidade)
+        antes = auditoria.retrato(hackathon, ("avaliadores_por_projeto_final",))
         hackathon.avaliadores_por_projeto_final = quantidade
         db.add(hackathon)
+        auditoria.registrar_alteracao(
+            db,
+            acao=AcaoAuditoria.EDICAO_ALTERADA,
+            ator=ator,
+            referencia=ReferenciaAuditoria.EDICAO,
+            referencia_id=hackathon.id,
+            hackathon_id=hackathon.id,
+            antes=antes,
+            depois={"avaliadores_por_projeto_final": quantidade},
+        )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
@@ -200,6 +213,21 @@ async def distribuir(
             marcar_removida(db, designacao, organizador.id)
         for designacao in novas:
             adicionar(db, designacao)
+        if novas or remover:
+            campos = ("submissao_id", "avaliador_id")
+            auditoria.registrar(
+                db,
+                acao=AcaoAuditoria.AVALIADORES_DISTRIBUIDOS,
+                ator=organizador,
+                referencia=ReferenciaAuditoria.EDICAO,
+                referencia_id=hackathon.id,
+                hackathon_id=hackathon.id,
+                depois={
+                    "fase": FaseRubrica.PROJETO_FINAL,
+                    "designacoes": [auditoria.retrato(d, campos) for d in novas],
+                    "removidas": [auditoria.retrato(d, campos) for d in remover],
+                },
+            )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
@@ -256,6 +284,17 @@ async def redistribuir(
                         atribuido_por=organizador.id,
                     ),
                 )
+        if set(atuais) != set(avaliador_ids):
+            auditoria.registrar(
+                db,
+                acao=AcaoAuditoria.AVALIADORES_REDISTRIBUIDOS,
+                ator=organizador,
+                referencia=ReferenciaAuditoria.PROPOSTA,
+                referencia_id=projeto.submissao_id,
+                hackathon_id=hackathon.id,
+                antes={"avaliador_ids": list(atuais)},
+                depois={"fase": FaseRubrica.PROJETO_FINAL, "avaliador_ids": avaliador_ids},
+            )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
@@ -314,6 +353,26 @@ async def substituir_avaliador(
                 atribuido_por=organizador.id,
                 substitui_designacao_id=atual.id,
             ),
+        )
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.AVALIADOR_SUBSTITUIDO,
+            ator=organizador,
+            referencia=ReferenciaAuditoria.PROPOSTA,
+            referencia_id=projeto.submissao_id,
+            hackathon_id=hackathon.id,
+            antes={"avaliador_ids": [atual.avaliador_id]},
+            depois={"fase": FaseRubrica.PROJETO_FINAL, "avaliador_ids": [dados.substituto_id]},
+        )
+        auditoria.registrar_alteracao(
+            db,
+            acao=AcaoAuditoria.VISIBILIDADE_DA_NOTA_ALTERADA,
+            ator=organizador,
+            referencia=ReferenciaAuditoria.EDICAO,
+            referencia_id=hackathon.id,
+            hackathon_id=hackathon.id,
+            antes=auditoria.retrato(hackathon, ("nota_final_visivel_equipes",)),
+            depois={"nota_final_visivel_equipes": False},
         )
         hackathon.nota_final_visivel_equipes = False
         await db.flush()
@@ -396,6 +455,15 @@ async def registrar_conflito(
             registrado_por=organizador.id,
         )
         adicionar(db, conflito)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.CONFLITO_REGISTRADO,
+            ator=organizador,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe_id,
+            hackathon_id=hackathon.id,
+            depois={"avaliador_id": avaliador_id},
+        )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()

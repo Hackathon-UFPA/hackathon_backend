@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import RecomendacaoAvaliacao, StatusAvaliacao
 from app.const.resultado import CodigoPendenciaResultado
 from app.controllers.hackathon import get_hackathon_para_atualizar
@@ -46,6 +47,7 @@ from app.schemas.resultado import (
     ResultadoEquipeResponse,
     ResultadoPropostaResponse,
 )
+from app.services import auditoria
 from app.services.email_eventos import avisar_resultado
 from app.services.equipe import consultar
 from app.services.notificacao import criar_notificacoes_do_resultado, pareceres_da_proposta
@@ -342,6 +344,19 @@ async def homologar(
             for p in propostas
         ]
         adicionar_homologacao(db, homologacao, resultados)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.RESULTADO_CIENTIFICO_HOMOLOGADO,
+            ator=organizador,
+            referencia=ReferenciaAuditoria.RESULTADO,
+            referencia_id=homologacao.id,
+            hackathon_id=hackathon.id,
+            depois={
+                "total_propostas": len(propostas),
+                "total_aprovadas": len(aprovadas_ids),
+                "aprovadas": aprovadas,
+            },
+        )
         # RF33: na mesma transação. Se não der para notificar, a homologação não vale.
         await criar_notificacoes_do_resultado(db, resultados)
         await avisar_resultado(db, resultados)

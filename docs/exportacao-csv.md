@@ -162,8 +162,8 @@ servidor, RNF13) e `total_linhas` (sem o cabeçalho).
 - **Separador.** Vírgula, como no RFC 4180. O Excel configurado em português costuma esperar ponto
   e vírgula e abre este arquivo em uma coluna só; nesse caso use "Dados > De Texto/CSV". Um
   parâmetro de separador pode entrar se o front pedir.
-- **Auditoria consolidada.** Este registro cobre só as exportações. A trilha única dos fluxos
-  críticos é a BE-S7-10, que deve incorporar esta tabela em vez de criar outra.
+- **Auditoria consolidada.** O início de cada exportação entra também na
+  [trilha única](auditoria.md), que aponta para a linha desta tabela (BE-S7-10).
 - **Retenção do registro.** Sem política definida (veja [Segurança e LGPD](lgpd-seguranca.md)).
 
 ## Testes

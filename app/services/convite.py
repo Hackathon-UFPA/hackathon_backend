@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.config import settings
 from app.const.enums import (
     FuncaoMembro,
@@ -44,6 +45,7 @@ from app.exceptions.db import erro_de_integridade_sql
 from app.exceptions.equipe import equipe_nao_editavel
 from app.models import Convite, Equipe, Hackathon, MembroEquipe, Usuario
 from app.schemas.convite import ConviteEnvio, ConviteRecebidoResponse
+from app.services import auditoria
 from app.services.email_eventos import avisar_convite
 from app.services.notificacao_eventos import notificar_convite, notificar_resposta_convite
 from app.services.somente_leitura import exigir_equipe_editavel
@@ -244,6 +246,19 @@ async def aceitar_convite(
     convite.usuario_id = usuario.id
     convite.respondido_em = _agora_utc()
     db.add(convite)
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria.MEMBRO_ADICIONADO,
+        ator=usuario,
+        referencia=ReferenciaAuditoria.EQUIPE,
+        referencia_id=equipe.id,
+        hackathon_id=hackathon.id,
+        depois={
+            "usuario_id": usuario.id,
+            "tipo_integrante": convite.tipo_integrante,
+            "convite_id": convite.id,
+        },
+    )
     try:
         await notificar_resposta_convite(db, convite, equipe, usuario)
         await db.commit()

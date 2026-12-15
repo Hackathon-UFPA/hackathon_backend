@@ -70,10 +70,13 @@ Com pendências, `POST .../publicar` responde 409 com todas as mensagens e não 
 - Tela do Organizador: habilitar "Publicar" com `pode_publicar`; listar `pendencias`. Mostrar `conteudo` como prévia e pedir confirmação: depois de publicar, não há como desfazer.
 - Página pública: com `publicado = false`, mostrar só o cronograma ("resultados em breve"). Com `true`, uma seção por trilha com vencedores (prêmio) e finalistas (agenda). Mostrar a posição só quando vier preenchida.
 
+## Auditoria
+
+A publicação guarda autor, data UTC e as decisões de origem, e entra na [trilha única](auditoria.md) (BE-S7-10).
+
 ## Fora do escopo
 
 - Aviso às equipes ou e-mail na publicação: as equipes já recebem o resultado final e o aviso de finalista na central.
-- Registro unificado de auditoria: fica para a BE-S7-10. A publicação já guarda autor, data UTC e as decisões de origem.
 
 ## Decisões provisórias (validar com o professor e o Squad 1)
 

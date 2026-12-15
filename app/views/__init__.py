@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.views.atribuicoes_mentor import router as atribuicoes_mentor
+from app.views.auditoria import router as auditoria
 from app.views.auth import router as auth
 from app.views.autodeclaracao import router as autodeclaracao
 from app.views.avaliacao import router_admin as avaliacao_admin
@@ -94,6 +95,7 @@ router.include_router(temas)
 router.include_router(rubrica)
 router.include_router(emails)
 router.include_router(exportacao)
+router.include_router(auditoria)
 router.include_router(avaliacao_admin)
 router.include_router(avaliacao_avaliador)
 router.include_router(avaliacao_tecnica_admin)

@@ -5,7 +5,8 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import StatusAvaliacao, StatusProposta
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
+from app.const.enums import FaseRubrica, StatusAvaliacao, StatusProposta
 from app.controllers.avaliacao import (
     get_minha_avaliacao,
     listar_notas,
@@ -30,6 +31,7 @@ from app.schemas.avaliacao import (
     AvaliacaoResponse,
     NotaCriterio,
 )
+from app.services import auditoria
 from app.services.resultado import exigir_resultado_aberto
 
 
@@ -175,6 +177,20 @@ async def salvar(
                 for n in dados.notas
             ],
         )
+        if definitivo:
+            auditoria.registrar(
+                db,
+                acao=AcaoAuditoria.AVALIACAO_ENVIADA,
+                ator=avaliador,
+                referencia=ReferenciaAuditoria.AVALIACAO,
+                referencia_id=avaliacao.id,
+                hackathon_id=proposta.hackathon_id,
+                depois={
+                    "fase": FaseRubrica.PROPOSTA,
+                    "submissao_id": submissao_id,
+                    "status": avaliacao.status,
+                },
+            )
         resposta = await _resposta(db, avaliacao)
         await db.commit()
     except IntegrityError as error:

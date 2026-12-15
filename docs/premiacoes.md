@@ -37,9 +37,11 @@ Sem decisão registrada, `estado = EM_ELABORACAO`: o Organizador monta e revisa 
 
 ## Auditoria
 
-`eventos_premiacao` é append-only (gatilho recusa `UPDATE`) e não aponta para o prêmio por chave estrangeira, então sobrevive à exclusão. Cada evento traz tipo, usuário, horário UTC e `dados` com o retrato do prêmio:
+`eventos_premiacao` é append-only (gatilhos recusam `UPDATE` e exclusão direta) e não aponta para o prêmio por chave estrangeira, então sobrevive à exclusão. Cada evento traz tipo, usuário, horário UTC e `dados` com o retrato do prêmio:
 
 `PREMIO_CRIADO`, `PREMIO_ATUALIZADO` (`antes` e `depois`), `PREMIO_REMOVIDO`, `PREMIO_ATRIBUIDO` (finalista, equipe e submissão), `ATRIBUICAO_REMOVIDA` e `PREMIACAO_APROVADA` (totais e observação).
+
+Os mesmos eventos entram na [trilha única](auditoria.md), sem a descrição e a observação (BE-S7-10).
 
 ## Decisões provisórias para Q15
 

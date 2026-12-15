@@ -280,7 +280,14 @@ def test_reavaliacao_aplica_transicoes_e_preserva_estados_nao_elegiveis(
     if esperado != situacao:
         assert cenario.equipe.atualizado_em == AGORA
         assert cenario.equipe.homologada_em == (AGORA if homologavel else None)
-        cenario.db.add.assert_called_once_with(cenario.equipe)
+        (da_equipe,), (do_evento,) = (c.args for c in cenario.db.add.call_args_list)
+        assert da_equipe is cenario.equipe
+        # BE-S7-10: a homologação é automática, então o evento não tem autor
+        assert (do_evento.ator_id, do_evento.antes, do_evento.depois) == (
+            None,
+            {"situacao": situacao.value},
+            {"situacao": esperado.value},
+        )
         cenario.db.flush.assert_awaited_once_with()
     else:
         assert cenario.equipe.model_dump() == antes

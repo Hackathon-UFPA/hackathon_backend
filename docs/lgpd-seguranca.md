@@ -56,6 +56,6 @@ As relações atuais têm dependências que impedem apagar uma conta sem romper 
 
 ## Decisões pendentes
 
-- Política de retenção por categoria de dado e tratamento de documentos guardados fora da API.
+- Política de retenção por categoria de dado, incluindo a [trilha de auditoria](auditoria.md), que hoje guarda tudo e mantém o identificador de quem agiu, e tratamento de documentos guardados fora da API.
 - Procedimento e responsáveis por uma eventual anonimização ou exclusão, inclusive como preservar aceites, avaliações e resultados oficiais.
 - Tratamento de pedidos que envolvam várias organizações ou dados da conta fora de uma edição específica; a API atual atende por edição para manter o isolamento de acesso administrativo.

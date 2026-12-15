@@ -33,6 +33,7 @@ from .designacao_projeto_final import ConflitoProjetoFinal, DesignacaoProjetoFin
 from .email_outbox import EmailOutbox
 from .entrega_mentoria import EntregaMentoria
 from .equipe import Equipe
+from .evento_auditoria import EventoAuditoria
 from .evento_mentoria import EventoNotificacaoMentoria
 from .exportacao import ExportacaoCsv
 from .faq_item import FaqItem
@@ -91,6 +92,7 @@ __all__ = [
     "SelecaoFinalistas",
     "TrilhaSelecaoFinalistas",
     "FaseCronograma",
+    "EventoAuditoria",
     "EventoNotificacaoMentoria",
     "EventoSolicitacaoDados",
     "ExportacaoCsv",

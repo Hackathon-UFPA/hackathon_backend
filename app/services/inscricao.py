@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import FuncaoMembro, PapelUsuario, SituacaoEquipe, TipoProtocolo
 from app.controllers.convite import cancelar_convites_pendentes
 from app.controllers.equipe import (
@@ -33,6 +34,7 @@ from app.schemas.inscricao import (
     ProtocoloResponse,
     ReavaliacaoResponse,
 )
+from app.services import auditoria
 from app.services.email_eventos import avisar_inscricao_concluida
 from app.services.equipe import consultar
 from app.services.homologacao import avaliar, reavaliar_homologacao
@@ -178,6 +180,16 @@ async def concluir(
             Protocolo(
                 tipo=TipoProtocolo.INSCRICAO_EQUIPE, equipe_id=equipe.id, emitido_por=usuario.id
             ),
+        )
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.INSCRICAO_CONCLUIDA,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe.id,
+            hackathon_id=equipe.hackathon_id,
+            antes={"situacao": SituacaoEquipe.EM_FORMACAO},
+            depois={"situacao": equipe.situacao, "protocolo": protocolo.numero},
         )
         await reavaliar_homologacao(db, equipe, hackathon)
         await avisar_inscricao_concluida(db, equipe, protocolo)

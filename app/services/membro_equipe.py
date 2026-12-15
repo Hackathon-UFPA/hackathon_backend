@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import CAMPOS_DO_MEMBRO, AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import FuncaoMembro, PapelUsuario, SituacaoEquipe
 from app.controllers.equipe import get_equipe_by_id, get_hackathon_by_id
 from app.controllers.membro_equipe import (
@@ -21,6 +22,7 @@ from app.exceptions.db import erro_de_integridade_sql
 from app.exceptions.equipe import equipe_nao_editavel, lider_protegido, membro_nao_encontrado
 from app.models import MembroEquipe, Usuario
 from app.schemas.membro_equipe import MembroEquipeUpdate
+from app.services import auditoria
 from app.services.equipe import consultar
 from app.services.notificacao_eventos import notificar_membro_removido
 from app.services.somente_leitura import exigir_equipe_editavel
@@ -73,7 +75,19 @@ async def editar(
         ):
             lider_protegido()
     try:
+        antes = auditoria.retrato(membro, ("funcao",))
         await atualizar_membro(db, membro, dados)
+        auditoria.registrar_alteracao(
+            db,
+            acao=AcaoAuditoria.MEMBRO_ALTERADO,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe_id,
+            hackathon_id=membro.hackathon_id,
+            antes=antes,
+            depois=auditoria.retrato(membro, ("funcao",)),
+            contexto={"usuario_id": usuario_id},
+        )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
@@ -93,6 +107,15 @@ async def remover(db: AsyncSession, usuario: Usuario, equipe_id: UUID, usuario_i
     # Convites ACEITO e aceites de termos não mudam: reconvite à mesma equipe permanece
     # bloqueado pelo índice uq_convites_equipe_email_ativo até decisão específica.
     try:
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.MEMBRO_REMOVIDO,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe_id,
+            hackathon_id=membro.hackathon_id,
+            antes=auditoria.retrato(membro, CAMPOS_DO_MEMBRO),
+        )
         await remover_membro(db, membro)
         # RF24: quem é removido é avisado na plataforma (a linha da equipe já está travada)
         equipe = await get_equipe_by_id(db, equipe_id)
