@@ -22,7 +22,7 @@ administrativo").
 | Indicadores das principais fases e processos | Atendido pelo resumo e pelas pendências |
 | Dados refletem o estado atual do sistema | Atendido: nada é guardado nem colocado em cache, cada chamada consulta o banco |
 | Acesso aos módulos autorizados a partir do painel | Fora do backend: é a navegação do front-end (o RF58 tem a tag front-end). Cada pendência cita a lista que a detalha |
-| Acesso e ações registrados quando aplicável | Pendente: o painel só lê e não grava nada. O registro de acesso depende da auditoria dos fluxos críticos (BE-S7-10), que ainda não existe |
+| Acesso e ações registrados quando aplicável | Atendido: cada consulta às quatro rotas grava quem consultou, a lista e os filtros na [auditoria](auditoria.md) (BE-S7-10). O texto buscado não é guardado |
 
 ## Rotas
 
