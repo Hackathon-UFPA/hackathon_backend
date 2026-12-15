@@ -33,6 +33,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Premiação por trilha](docs/premiacoes.md): catálogo de prêmios, atribuição a finalistas, decisão do Organizador e auditoria (BE-S7-02)
 - [Notificações e somente leitura](docs/notificacoes-e-somente-leitura.md): aviso do resultado às equipes e bloqueio de escrita das não aprovadas
 - [E-mails](docs/emails.md): fila de envio, provedor SMTP, templates em português e acompanhamento
+- [Exportação em CSV](docs/exportacao-csv.md): inscritos, avaliações e resultados em CSV seguro para planilhas, em fluxo contínuo e com registro de cada exportação (BE-S7-08)
 - [Mentores](docs/mentores.md): cadastro, convite seguro, ativação com perfil e termos, desativação (BE-S5-10)
 - [Central de notificações](docs/central-de-notificacoes.md): notificações in-app com leitura, contagem, idempotência e privacidade (BE-S5-04)
 - [Atribuição de mentores](docs/atribuicao-mentores.md): equipes aprovadas, capacidade, histórico e notificações (BE-S5-11)
@@ -68,6 +69,7 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Homologação do resultado e aprovadas    | RF31, RF32, BE-S4-11 | Concluído |
 | Notificação do resultado e somente leitura | RF33, RF34, BE-S4-12 | Concluído (canal plataforma) |
 | E-mails transacionais (fila, worker e templates) | RNF28, RF60, BE-S5-05 | Concluído (ver [E-mails](docs/emails.md)) |
+| Exportação de inscritos, avaliações e resultados em CSV | RF63, RNF15 a RNF18, BE-S7-08 | Concluído, com avaliações agregadas e o e-mail dos inscritos pendentes de validação; o registro da exportação será incorporado à auditoria BE-S7-10 (ver [Exportação em CSV](docs/exportacao-csv.md)) |
 | Central de notificações in-app | RF19, RF22, RF28, RF33, RF38, RF53, RF60, RF61, BE-S5-04 | Concluído (produtores de chat e prazo: BE-S6-06 e BE-S7-06/07) |
 | Atribuição de mentores | RF38, RN16, RN24, RN33, BE-S5-11 | Concluído (publicado na central in-app) |
 | Feedbacks do mentor e histórico da mentoria | RF40, RF42, RN16, RN17, BE-S6-03 | Concluído, com lista de status e Q24 pendentes (ver [Feedbacks do mentor](docs/feedbacks-mentoria.md)) |
