@@ -124,7 +124,8 @@ class CenarioPremiacao(CenarioResultadoFinal):
 
     def limpar(self):
         # A ordem respeita as chaves: decisão (que congela) -> atribuições -> prêmios -> seleção.
-        for tabela in ("decisoes_premiacao", "atribuicoes_premio", "premios", "eventos_premiacao"):
+        # O histórico não aceita exclusão direta: sai em cascata, com a edição.
+        for tabela in ("decisoes_premiacao", "atribuicoes_premio", "premios"):
             self.sql(f"DELETE FROM {tabela} WHERE hackathon_id = :h", h=self.hackathon_id)
         self.sql("DELETE FROM selecoes_finalistas WHERE hackathon_id = :h", h=self.hackathon_id)
         super().limpar()
@@ -550,6 +551,9 @@ def test_eventos_sao_imutaveis_no_banco(client, premiacao, sql):
             "UPDATE eventos_premiacao SET tipo = 'PREMIO_REMOVIDO' WHERE hackathon_id = :h",
             h=premiacao.hackathon_id,
         )
+    with pytest.raises(DBAPIError, match="evento de premiacao e imutavel"):
+        sql("DELETE FROM eventos_premiacao WHERE hackathon_id = :h", h=premiacao.hackathon_id)
+    assert len(premiacao.linhas("eventos_premiacao")) == 1
 
 
 # --- sigilo antes da aprovação ----------------------------------------------------------------
