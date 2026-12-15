@@ -34,6 +34,7 @@ from .email_outbox import EmailOutbox
 from .entrega_mentoria import EntregaMentoria
 from .equipe import Equipe
 from .evento_mentoria import EventoNotificacaoMentoria
+from .exportacao import ExportacaoCsv
 from .faq_item import FaqItem
 from .fase_cronograma import FaseCronograma
 from .feedback_mentoria import FeedbackMentoria
@@ -92,6 +93,7 @@ __all__ = [
     "FaseCronograma",
     "EventoNotificacaoMentoria",
     "EventoSolicitacaoDados",
+    "ExportacaoCsv",
     "Hackathon",
     "HomologacaoResultado",
     "HomologacaoResultadoFinal",
