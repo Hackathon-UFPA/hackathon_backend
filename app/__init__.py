@@ -155,4 +155,8 @@ tags = [
             "(RF58, RF59)"
         ),
     },
+    {
+        "name": "Auditoria",
+        "description": "Trilha imutável dos fluxos críticos: quem fez o quê, e quando (RNF18)",
+    },
 ]

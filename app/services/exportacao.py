@@ -15,6 +15,7 @@ from uuid import UUID
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import ConjuntoExportacao
 from app.controllers import exportacao as controller
 from app.controllers.equipe import get_hackathon_by_id
@@ -27,6 +28,7 @@ from app.schemas.exportacao import (
     ExportacaoRegistradaResponse,
     HistoricoDeExportacoesResponse,
 )
+from app.services import auditoria
 from app.utils.csv_seguro import BOM, EscritorCsv
 
 TAMANHO_DO_LOTE = 500
@@ -182,6 +184,16 @@ async def exportar(
         db, hackathon_id, usuario.id, conjunto, filtro.como_dict()
     )
     exportacao_id = exportacao.id
+    # O andamento e o total de linhas continuam só em `exportacoes_csv`: o evento aponta para lá
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria.EXPORTACAO_INICIADA,
+        ator=usuario,
+        referencia=ReferenciaAuditoria.EXPORTACAO,
+        referencia_id=exportacao_id,
+        hackathon_id=hackathon_id,
+        depois={"conjunto": conjunto, "filtros": filtro.como_dict()},
+    )
     await db.commit()
 
     conteudo = _conteudo(exportacao_id, consulta)

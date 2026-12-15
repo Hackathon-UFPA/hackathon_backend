@@ -8,11 +8,8 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import (
-    ClassificacaoProjetoFinal,
-    StatusHackathon,
-    TipoEventoPremiacao,
-)
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
+from app.const.enums import ClassificacaoProjetoFinal, StatusHackathon, TipoEventoPremiacao
 from app.controllers.equipe import get_hackathon_by_id
 from app.controllers.finalista import get_selecao
 from app.controllers.hackathon import get_hackathon_para_atualizar
@@ -51,6 +48,7 @@ from app.schemas.premiacao import (
     PremioUpdate,
     VencedorPremioResponse,
 )
+from app.services import auditoria
 
 # Trilhas que recebem prêmio: as mesmas em que o Comitê Técnico classifica um projeto.
 TRILHAS_PREMIAVEIS = tuple(
@@ -92,6 +90,40 @@ def _evento(
         premio_id=premio_id,
         usuario_id=usuario.id,
         dados=jsonable_encoder(dados),
+    )
+
+
+def _registrar_evento(
+    db: AsyncSession,
+    hackathon_id: UUID,
+    usuario: Usuario,
+    tipo: TipoEventoPremiacao,
+    dados: dict,
+    premio_id: UUID | None = None,
+) -> None:
+    """Grava no histórico da premiação e na trilha única (BE-S7-10). A trilha fica sem os textos
+    livres (descrição e observação), que continuam no histórico."""
+    registrar_evento(db, _evento(hackathon_id, usuario, tipo, dados, premio_id))
+    referencia = ReferenciaAuditoria.PREMIO if premio_id else ReferenciaAuditoria.EDICAO
+
+    def resumir(valores: dict) -> dict:
+        return {c: v for c, v in valores.items() if c not in ("descricao", "observacao")}
+
+    if tipo == TipoEventoPremiacao.PREMIO_ATUALIZADO:
+        antes, depois = resumir(dados["antes"]), resumir(dados["depois"])
+    elif tipo in (TipoEventoPremiacao.PREMIO_REMOVIDO, TipoEventoPremiacao.ATRIBUICAO_REMOVIDA):
+        antes, depois = resumir(dados), None
+    else:
+        antes, depois = None, resumir(dados)
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria(tipo.value),
+        ator=usuario,
+        referencia=referencia,
+        referencia_id=premio_id or hackathon_id,
+        hackathon_id=hackathon_id,
+        antes=antes,
+        depois=depois,
     )
 
 
@@ -225,15 +257,13 @@ async def criar_premio(
         )
         db.add(premio)
         await db.flush()
-        registrar_evento(
+        _registrar_evento(
             db,
-            _evento(
-                hackathon_id,
-                usuario,
-                TipoEventoPremiacao.PREMIO_CRIADO,
-                _snapshot(premio),
-                premio.id,
-            ),
+            hackathon_id,
+            usuario,
+            TipoEventoPremiacao.PREMIO_CRIADO,
+            _snapshot(premio),
+            premio.id,
         )
         await db.flush()
         await db.refresh(premio)
@@ -266,15 +296,13 @@ async def atualizar_premio(
         if depois != antes:  # repetir a mesma alteração não gera evento nem muda a data
             premio.atualizado_em = _agora()
             db.add(premio)
-            registrar_evento(
+            _registrar_evento(
                 db,
-                _evento(
-                    hackathon_id,
-                    usuario,
-                    TipoEventoPremiacao.PREMIO_ATUALIZADO,
-                    {"antes": antes, "depois": depois},
-                    premio.id,
-                ),
+                hackathon_id,
+                usuario,
+                TipoEventoPremiacao.PREMIO_ATUALIZADO,
+                {"antes": antes, "depois": depois},
+                premio.id,
             )
             await db.flush()
             await db.refresh(premio)
@@ -296,11 +324,8 @@ async def remover_premio(
         snapshot = _snapshot(premio)
         await db.delete(premio)
         await db.flush()
-        registrar_evento(
-            db,
-            _evento(
-                hackathon_id, usuario, TipoEventoPremiacao.PREMIO_REMOVIDO, snapshot, premio_id
-            ),
+        _registrar_evento(
+            db, hackathon_id, usuario, TipoEventoPremiacao.PREMIO_REMOVIDO, snapshot, premio_id
         )
         await db.flush()
 
@@ -347,20 +372,18 @@ async def atribuir_premio(
         db.add(atribuicao)
         await db.flush()
         resultado = await db.get(ResultadoProjetoFinal, finalista.resultado_final_id)
-        registrar_evento(
+        _registrar_evento(
             db,
-            _evento(
-                hackathon_id,
-                usuario,
-                TipoEventoPremiacao.PREMIO_ATRIBUIDO,
-                {
-                    **_snapshot(premio),
-                    "finalista_id": finalista.id,
-                    "equipe_id": resultado.equipe_id,
-                    "submissao_id": resultado.submissao_id,
-                },
-                premio.id,
-            ),
+            hackathon_id,
+            usuario,
+            TipoEventoPremiacao.PREMIO_ATRIBUIDO,
+            {
+                **_snapshot(premio),
+                "finalista_id": finalista.id,
+                "equipe_id": resultado.equipe_id,
+                "submissao_id": resultado.submissao_id,
+            },
+            premio.id,
         )
         await db.flush()
         await db.refresh(atribuicao)
@@ -383,15 +406,13 @@ async def remover_atribuicao(
         finalista_id = atribuicao.finalista_id
         await db.delete(atribuicao)
         await db.flush()
-        registrar_evento(
+        _registrar_evento(
             db,
-            _evento(
-                hackathon_id,
-                usuario,
-                TipoEventoPremiacao.ATRIBUICAO_REMOVIDA,
-                {**_snapshot(premio), "finalista_id": finalista_id},
-                premio.id,
-            ),
+            hackathon_id,
+            usuario,
+            TipoEventoPremiacao.ATRIBUICAO_REMOVIDA,
+            {**_snapshot(premio), "finalista_id": finalista_id},
+            premio.id,
         )
         await db.flush()
 
@@ -436,18 +457,16 @@ async def aprovar_premiacao(
         )
         db.add(decisao)
         await db.flush()
-        registrar_evento(
+        _registrar_evento(
             db,
-            _evento(
-                hackathon_id,
-                usuario,
-                TipoEventoPremiacao.PREMIACAO_APROVADA,
-                {
-                    "total_premios": len(premios),
-                    "total_atribuicoes": len(atribuicoes),
-                    "observacao": dados.observacao,
-                },
-            ),
+            hackathon_id,
+            usuario,
+            TipoEventoPremiacao.PREMIACAO_APROVADA,
+            {
+                "total_premios": len(premios),
+                "total_atribuicoes": len(atribuicoes),
+                "observacao": dados.observacao,
+            },
         )
         await db.flush()
         return await consultar_premiacao(db, hackathon_id)

@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import StatusHackathon
 from app.controllers import atribuicao_mentor as controller
 from app.controllers.equipe import get_equipe_by_id, get_hackathon_by_id
@@ -22,6 +23,7 @@ from app.schemas.atribuicao_mentor import (
     MentorContato,
     MentorDaEquipeResponse,
 )
+from app.services import auditoria
 from app.services.equipe import consultar as consultar_equipe_do_usuario
 from app.services.mentor import consultar as consultar_mentor
 from app.services.mentor import validar_elegibilidade
@@ -75,6 +77,15 @@ async def concluir_treinamento(db: AsyncSession, usuario: Usuario, hackathon_id:
         hackathon.treinamento_concluido_em = datetime.now(UTC)
         hackathon.treinamento_concluido_por = usuario.id
         db.add(hackathon)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.TREINAMENTO_CONCLUIDO,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EDICAO,
+            referencia_id=hackathon.id,
+            hackathon_id=hackathon.id,
+            depois={"treinamento_concluido_em": hackathon.treinamento_concluido_em},
+        )
     await db.commit()
     return hackathon
 
@@ -132,6 +143,16 @@ async def atribuir(
             atribuicao_anterior_id=anterior.id if anterior else None,
         )
         await controller.salvar(db, nova)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.MENTOR_SUBSTITUIDO if atual else AcaoAuditoria.MENTOR_ATRIBUIDO,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe.id,
+            hackathon_id=equipe.hackathon_id,
+            antes={"mentor_id": atual.mentor_id, "atribuicao_id": atual.id} if atual else None,
+            depois={"mentor_id": mentor.id, "atribuicao_id": nova.id},
+        )
         await notificar(db, nova, equipe, "SUBSTITUIDA" if atual else "ATRIBUIDA", mentor_anterior)
         await db.commit()
         return nova
@@ -160,6 +181,15 @@ async def encerrar(
         atual.encerrada_por = usuario.id
         atual.motivo_encerramento = dados.motivo
         await controller.salvar(db, atual)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.MENTORIA_ENCERRADA,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe.id,
+            hackathon_id=equipe.hackathon_id,
+            antes={"mentor_id": atual.mentor_id, "atribuicao_id": atual.id},
+        )
         await notificar(db, atual, equipe, "ENCERRADA")
         await db.commit()
         return atual

@@ -17,6 +17,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import SituacaoResultadoFinal, StatusHackathon
 from app.const.resultado_final import CodigoPendenciaResultadoFinal
 from app.controllers.hackathon import get_hackathon_para_atualizar
@@ -47,6 +48,7 @@ from app.schemas.resultado_final import (
     ResultadoProjetoFinalResponse,
     TrilhaPublicaResponse,
 )
+from app.services import auditoria
 from app.services.equipe import consultar
 from app.services.nota_final import (
     ProjetoPontuado,
@@ -286,6 +288,25 @@ async def homologar_resultado_final(
             db, resultados, divulgar_posicoes=divulgar_posicoes
         )
         await adicionar_homologacao_final(db, homologacao, resultados)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.RESULTADO_FINAL_HOMOLOGADO,
+            ator=organizador,
+            referencia=ReferenciaAuditoria.RESULTADO,
+            referencia_id=homologacao.id,
+            hackathon_id=hackathon.id,
+            depois=auditoria.retrato(
+                homologacao,
+                (
+                    "total_projetos",
+                    "total_classificados",
+                    "total_nao_aprovados",
+                    "divulgar_posicoes",
+                    "peso_comite_cientifico",
+                    "peso_comite_tecnico",
+                ),
+            ),
+        )
         await db.refresh(homologacao)
         resposta = await _resposta_homologada(db, hackathon, homologacao)
         await db.commit()

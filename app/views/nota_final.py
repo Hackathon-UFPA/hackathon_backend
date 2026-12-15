@@ -76,10 +76,10 @@ async def definir_pesos(
     hackathon_id: UUID,
     dados: PesosNotaFinalUpdate,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(ORGANIZADOR),
+    ator: Usuario = Depends(ORGANIZADOR),
 ):
     return await configurar_pesos(
-        db, hackathon_id, dados.peso_comite_cientifico, dados.peso_comite_tecnico
+        db, hackathon_id, dados.peso_comite_cientifico, dados.peso_comite_tecnico, ator
     )
 
 
@@ -126,9 +126,9 @@ async def visibilidade_da_nota_final(
     hackathon_id: UUID,
     dados: VisibilidadeNotaFinalUpdate,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(ORGANIZADOR),
+    ator: Usuario = Depends(ORGANIZADOR),
 ):
-    return await definir_visibilidade(db, hackathon_id, dados.visivel_para_equipes)
+    return await definir_visibilidade(db, hackathon_id, dados.visivel_para_equipes, ator)
 
 
 @router_equipe.get(

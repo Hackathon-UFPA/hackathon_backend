@@ -72,3 +72,8 @@ PERFIS_QUE_ACOMPANHAM_EMAILS = (PapelUsuario.ORGANIZADOR,)
 # Quem consulta o painel administrativo de indicadores da edição (RF58, RF59, BE-S7-04). Só o
 # Organizador da organização dona da edição; DEV passa sempre. Ajustar aqui muda todas as rotas.
 PERFIS_QUE_ACOMPANHAM_PAINEL_ADMIN = (PapelUsuario.ORGANIZADOR,)
+
+# Quem consulta a trilha de auditoria (RNF18, BE-S7-10). Só o Organizador, e só os eventos da
+# própria organização; DEV passa sempre. A trilha mostra quem avaliou o quê, então não se estende ao
+# Comitê.
+PERFIS_QUE_CONSULTAM_AUDITORIA = (PapelUsuario.ORGANIZADOR,)

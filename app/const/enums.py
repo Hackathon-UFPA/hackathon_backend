@@ -180,6 +180,20 @@ class ConjuntoExportacao(StrEnum):
     RESULTADOS_FINAIS = "RESULTADOS_FINAIS"
 
 
+class FluxoAuditoria(StrEnum):
+    """Fluxos críticos acompanhados pela trilha de auditoria (BE-S7-10, RNF18)."""
+
+    EQUIPE = "EQUIPE"
+    PROPOSTA = "PROPOSTA"
+    AVALIACAO = "AVALIACAO"
+    RESULTADO = "RESULTADO"
+    FASE = "FASE"  # status, datas e cronograma da edição; a BE-S7-05 usa este fluxo
+    MENTORIA = "MENTORIA"
+    PREMIACAO = "PREMIACAO"
+    EXPORTACAO = "EXPORTACAO"
+    PAINEL = "PAINEL"
+
+
 class CanalNotificacao(StrEnum):
     PLATAFORMA = "PLATAFORMA"
     EMAIL = "EMAIL"  # reservado: depende da decisão Q16 e da infraestrutura de e-mail

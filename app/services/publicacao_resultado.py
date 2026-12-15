@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import FormatoApresentacaoFinalista, StatusHackathon
 from app.const.publicacao_resultado import CodigoPendenciaPublicacao
 from app.controllers.equipe import get_hackathon_by_id
@@ -38,6 +39,7 @@ from app.schemas.publicacao_resultado import (
     TrilhaPublicadaResponse,
     VencedorPublicoResponse,
 )
+from app.services import auditoria
 from app.services.conteudo import cronograma_da_edicao, edicao_publica
 
 MENSAGENS = {
@@ -234,6 +236,17 @@ async def publicar_resultados(
             conteudo=conteudo.model_dump(mode="json"),
         )
         await adicionar_publicacao(db, publicacao)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.RESULTADOS_PUBLICADOS,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.RESULTADO,
+            referencia_id=publicacao.id,
+            hackathon_id=hackathon_id,
+            depois=auditoria.retrato(
+                publicacao, ("total_vencedores", "total_finalistas", "posicoes_divulgadas")
+            ),
+        )
         resposta = _resposta_publicada(publicacao)
         await db.commit()
         return resposta

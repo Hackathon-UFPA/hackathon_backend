@@ -58,9 +58,9 @@ async def configurar_avaliacao(
     hackathon_id: UUID,
     dados: ConfiguracaoAvaliacaoUpdate,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(ORGANIZADOR),
+    ator: Usuario = Depends(ORGANIZADOR),
 ):
-    return await configurar(db, hackathon_id, dados.avaliadores_por_proposta)
+    return await configurar(db, hackathon_id, dados.avaliadores_por_proposta, ator)
 
 
 @router_admin.post(

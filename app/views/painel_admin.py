@@ -21,6 +21,7 @@ from app.schemas.painel_admin import (
 from app.security.organizacao import gestor_do_hackathon
 from app.security.permissoes import PERFIS_QUE_ACOMPANHAM_PAINEL_ADMIN
 from app.services import painel_admin as service
+from app.services.auditoria import registrar_consulta_do_painel
 from app.utils.openapi import respostas_de_erro
 
 router = APIRouter(
@@ -60,8 +61,10 @@ def _busca(texto: str | None) -> str | None:
         "nem outros dados pessoais: para detalhar um número, use as listas abaixo."
     ),
 )
-async def indicadores(hackathon_id: UUID, db: Db, _: Organizador):
-    return await service.painel(db, hackathon_id)
+async def indicadores(hackathon_id: UUID, db: Db, organizador: Organizador):
+    resposta = await service.painel(db, hackathon_id)
+    await registrar_consulta_do_painel(db, organizador, hackathon_id, "indicadores")
+    return resposta
 
 
 @router.get(
@@ -79,7 +82,7 @@ async def indicadores(hackathon_id: UUID, db: Db, _: Organizador):
 async def equipes(
     hackathon_id: UUID,
     db: Db,
-    _: Organizador,
+    organizador: Organizador,
     situacao: SituacaoEquipe | None = None,
     categoria: CategoriaEquipe | None = None,
     proposta: PropostaDaEquipe | None = None,
@@ -89,7 +92,9 @@ async def equipes(
     deslocamento: Deslocamento = 0,
 ):
     filtro = FiltroEquipes(situacao, categoria, proposta, tema_id, _busca(busca))
-    return await service.listar_equipes(db, hackathon_id, filtro, limite, deslocamento)
+    resposta = await service.listar_equipes(db, hackathon_id, filtro, limite, deslocamento)
+    await registrar_consulta_do_painel(db, organizador, hackathon_id, "equipes", filtro)
+    return resposta
 
 
 @router.get(
@@ -108,7 +113,7 @@ async def equipes(
 async def propostas(
     hackathon_id: UUID,
     db: Db,
-    _: Organizador,
+    organizador: Organizador,
     status: StatusProposta | None = None,
     tema_id: UUID | None = None,
     resultado: ResultadoDaProposta | None = None,
@@ -118,7 +123,9 @@ async def propostas(
     deslocamento: Deslocamento = 0,
 ):
     filtro = FiltroPropostas(status, tema_id, resultado, avaliacao, _busca(busca))
-    return await service.listar_propostas(db, hackathon_id, filtro, limite, deslocamento)
+    resposta = await service.listar_propostas(db, hackathon_id, filtro, limite, deslocamento)
+    await registrar_consulta_do_painel(db, organizador, hackathon_id, "propostas", filtro)
+    return resposta
 
 
 @router.get(
@@ -137,7 +144,7 @@ async def propostas(
 async def avaliacoes(
     hackathon_id: UUID,
     db: Db,
-    _: Organizador,
+    organizador: Organizador,
     fase: FaseRubrica | None = None,
     situacao: SituacaoAvaliacaoNoPainel | None = None,
     avaliador_id: UUID | None = None,
@@ -145,4 +152,6 @@ async def avaliacoes(
     deslocamento: Deslocamento = 0,
 ):
     filtro = FiltroAvaliacoes(fase, situacao, avaliador_id)
-    return await service.listar_avaliacoes(db, hackathon_id, filtro, limite, deslocamento)
+    resposta = await service.listar_avaliacoes(db, hackathon_id, filtro, limite, deslocamento)
+    await registrar_consulta_do_painel(db, organizador, hackathon_id, "avaliacoes", filtro)
+    return resposta
