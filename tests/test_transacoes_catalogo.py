@@ -53,21 +53,18 @@ def test_falha_ao_atualizar_hackathon_reverte_todos_os_campos(client, hackathons
 
     with monkeypatch.context() as contexto:
         contexto.setattr(servico_hackathon, "salvar_hackathon", falhar)
-        resposta = hackathons.editar(client, id_, {"nome": "Novo nome", "status": "ATIVO"})
+        resposta = hackathons.editar(client, id_, {"nome": "Novo nome", "local": "Belém"})
         assert resposta.status_code == 422, resposta.text
 
     assert sql("SELECT * FROM hackathon WHERE id = :h", h=id_) == antes
 
 
-@pytest.mark.parametrize("ja_encerrada", [False, True])
-def test_edicao_impede_troca_de_quantidade_tecnica_em_hackathon_encerrado(
-    client, hackathons, sql, ja_encerrada
-):
-    inicial = "FINALIZADO" if ja_encerrada else "ATIVO"
+def test_edicao_impede_troca_de_quantidade_tecnica_em_hackathon_encerrado(client, hackathons, sql):
+    # Encerrar e trocar a quantidade na mesma chamada deixou de existir: o status só muda pela
+    # rota de fases (RF59), então o caso que sobra é o da edição que já está encerrada.
+    inicial = "FINALIZADO"
     edicao = hackathons.cadastrado(client, status=inicial, avaliadores_por_projeto_final=2)
     corpo = {"avaliadores_por_projeto_final": 3}
-    if not ja_encerrada:
-        corpo["status"] = "FINALIZADO"
     resposta = hackathons.editar(client, edicao["id"], corpo)
     assert resposta.status_code == 409, resposta.text
     linha = sql(
