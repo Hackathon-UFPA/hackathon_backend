@@ -28,6 +28,7 @@ ASSUNTOS: dict[TipoEmail, str] = {
     TipoEmail.EQUIPE_HOMOLOGADA: "Sua equipe foi homologada no Hackathon UFPA",
     TipoEmail.PROTOCOLO_PROPOSTA: "Proposta enviada: protocolo {{ protocolo_numero }}",
     TipoEmail.RESULTADO_PROPOSTA: "Resultado da sua proposta no Hackathon UFPA",
+    TipoEmail.COMPROVANTE_CONFERIDO: "Conferência do seu comprovante no Hackathon UFPA",
 }
 
 # Valores que cada template usa. Faltar um é erro de quem chama, nunca um e-mail pela metade.
@@ -44,6 +45,7 @@ CONTEXTO_OBRIGATORIO: dict[TipoEmail, frozenset[str]] = {
         {"nome", "equipe_nome", "protocolo_numero", "enviado_em", "link"}
     ),
     TipoEmail.RESULTADO_PROPOSTA: frozenset({"nome", "equipe_nome", "aprovada", "link"}),
+    TipoEmail.COMPROVANTE_CONFERIDO: frozenset({"nome", "hackathon_nome", "aprovado", "link"}),
 }
 
 

@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
 import pytest
-from sqlalchemy.exc import IntegrityError, StatementError
+from sqlalchemy.exc import IntegrityError
 
 from app.const.config import settings
 from app.services import dados_pessoais as servico
@@ -333,20 +333,11 @@ def test_falha_ao_abrir_reverte_pedido_e_evento(client, cenario, lgpd, monkeypat
     _aberta(client, cenario, titular)
 
 
-@pytest.mark.xfail(strict=True, raises=StatementError, reason="A resposta é gravada sem fuso")
 def test_responder_persiste_o_evento_e_conclui_o_pedido(client, cenario, lgpd):
     pedido = _aberta(client, cenario, cenario.org_a_comite["id"])
     gestor = com_token(cenario.org_a_organizador["id"])
     caminho = f"{lgpd}/{pedido['id']}"
-    try:
-        resposta = client.post(f"{caminho}/responder", headers=gestor, json={"resposta": "Texto"})
-    except StatementError as erro:
-        assert "Datetime values must have timezone information" in str(erro.orig)
-        dados = client.get(caminho, headers=gestor).json()
-        assert dados["situacao"] == "ABERTA"
-        assert dados["historico"] == pedido["historico"]
-        assert dados["resposta"] is None
-        raise
+    resposta = client.post(f"{caminho}/responder", headers=gestor, json={"resposta": "Texto"})
 
     assert resposta.status_code == 200, resposta.text
     dados = resposta.json()

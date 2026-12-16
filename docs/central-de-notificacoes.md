@@ -26,6 +26,7 @@ Enum `tipo_notificacao` (Postgres, como `tipo_email`). Adicionar um tipo é uma 
 | `CONVITE` | Convite criado (RF19) | Convidado, **só se já tem conta** | `convite:{convite_id}` (reenvio: `convite:{convite_id}:envio:{n}`) |
 | `ACEITE` | Convite aceito ou recusado; `dados.resposta` = `ACEITO` ou `RECUSADO` | Líder que convidou | `convite-resposta:{convite_id}:{status}` |
 | `INSCRICAO` | Inscrição concluída (`dados.evento = CONCLUIDA`) e equipe homologada (`HOMOLOGADA`) (RF22, RF23) | Todos os integrantes | `inscricao:{protocolo_id}` e `equipe_homologada:{equipe_id}:{homologada_em}` |
+| `INSCRICAO` | Comprovante conferido (`dados.evento = COMPROVANTE_APROVADO` ou `COMPROVANTE_RECUSADO`), sem o motivo (RF21) | Quem enviou o comprovante | `comprovante:{comprovante_id}:{status}` |
 | `PROPOSTA` | Proposta enviada (RF28) | Líder | `protocolo_proposta:{protocolo_id}` |
 | `RESULTADO` | Resultado homologado (RF33) | Todos os integrantes de cada equipe com proposta | `resultado:{homologacao_id}:{equipe_id}` |
 | `MENTOR` | Eventos de mentoria (RF38, RF39, RF40, RF53, RF65): ver [Eventos de mentoria](#eventos-de-mentoria) | Varia por evento | Varia por evento |

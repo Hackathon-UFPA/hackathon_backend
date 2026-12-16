@@ -1,0 +1,8 @@
+{% extends "_base.html" %}
+{% set titulo = "Conferência do comprovante" %}
+{% set texto_botao = "Ver comprovante" %}
+{% block conteudo %}
+<p style="margin:0 0 12px 0;line-height:1.5;">Olá, {{ nome }}.</p>
+<p style="margin:0 0 12px 0;line-height:1.5;">O seu comprovante de vínculo {{ 'na edição ' ~ hackathon_nome if hackathon_nome else 'no Hackathon UFPA' }} {{ 'foi aprovado.' if aprovado else 'foi recusado.' }}</p>
+{% if not aprovado %}<p style="margin:0 0 12px 0;line-height:1.5;">O motivo está na plataforma. Você pode enviar outro comprovante enquanto as inscrições estiverem abertas.</p>{% endif %}
+{% endblock %}

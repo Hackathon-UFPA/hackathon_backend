@@ -36,7 +36,12 @@ from app.services.email_template import renderizar
 logger = logging.getLogger(__name__)
 
 # E-mails cujo corpo traz um link de acesso: se a gravação falhar, o log não pode repetir o link
-CHAVES_COM_LINK_SECRETO = ("convite-mentor:", "recuperacao-senha:", "confirmacao-email:")
+CHAVES_COM_LINK_SECRETO = (
+    "convite-mentor:",
+    "convite-comite:",
+    "recuperacao-senha:",
+    "confirmacao-email:",
+)
 
 
 def link_front(caminho: str) -> str:

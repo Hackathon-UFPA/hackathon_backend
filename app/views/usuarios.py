@@ -48,7 +48,9 @@ async def listar_perfis_cadastraveis(quem_cadastra: Usuario = Depends(gestor_de_
         "Cria usuários conforme RF07/RF08. Mentores exigem nome, e-mail, empresa, área e "
         "capacidade, além de hackathon_id para vincular o convite à edição, e seguem RN33: "
         "cadastro inativo, convite por e-mail e senha definida pelo "
-        "próprio mentor. Para os demais perfis, exige senha inicial e cria a conta ativa. "
+        "próprio mentor. Comitê Técnico e Comitê Científico nascem ativos e recebem por e-mail o "
+        "convite com um link de uso único para definir a própria senha; `senha` é opcional para "
+        "eles. Os demais perfis exigem senha inicial e nascem ativos. "
         "Não pede comprovante de vínculo."
     ),
     responses=respostas_de_erro(

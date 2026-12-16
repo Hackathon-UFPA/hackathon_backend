@@ -77,6 +77,11 @@ class AcaoAuditoria(StrEnum):
     COMUNICADO_CANCELADO = "COMUNICADO_CANCELADO"
     COMUNICADO_DESTINATARIOS_CONSULTADOS = "COMUNICADO_DESTINATARIOS_CONSULTADOS"
 
+    USUARIO_CADASTRADO = "USUARIO_CADASTRADO"
+    USUARIO_ALTERADO = "USUARIO_ALTERADO"
+    USUARIO_DESATIVADO = "USUARIO_DESATIVADO"
+    USUARIO_REATIVADO = "USUARIO_REATIVADO"
+
 
 class ReferenciaAuditoria(StrEnum):
     """Tipo do registro a que o evento se refere (`referencia_id`)."""
@@ -91,6 +96,7 @@ class ReferenciaAuditoria(StrEnum):
     PREMIO = "PREMIO"
     EXPORTACAO = "EXPORTACAO"
     COMUNICADO = "COMUNICADO"
+    USUARIO = "USUARIO"
 
 
 A = AcaoAuditoria
@@ -161,6 +167,12 @@ FLUXOS: dict[FluxoAuditoria, tuple[A, ...]] = {
         A.COMUNICADO_PUBLICADO,
         A.COMUNICADO_CANCELADO,
         A.COMUNICADO_DESTINATARIOS_CONSULTADOS,
+    ),
+    FluxoAuditoria.USUARIO: (
+        A.USUARIO_CADASTRADO,
+        A.USUARIO_ALTERADO,
+        A.USUARIO_DESATIVADO,
+        A.USUARIO_REATIVADO,
     ),
 }
 FLUXO_DA_ACAO = {acao: fluxo for fluxo, acoes in FLUXOS.items() for acao in acoes}
@@ -302,4 +314,6 @@ CAMPOS_PERMITIDOS: dict[ReferenciaAuditoria, frozenset[str]] = {
             "deslocamento",
         }
     ),
+    # Sem nome, e-mail nem dados acadêmicos: quais campos mudaram, nunca os valores pessoais
+    ReferenciaAuditoria.USUARIO: frozenset({"papel", "ativo", "campos_alterados"}),
 }

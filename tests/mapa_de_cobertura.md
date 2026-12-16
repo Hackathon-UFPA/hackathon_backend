@@ -45,6 +45,9 @@ restrições SQL das migrations, que ficam fora dessas métricas.
 
 ## Falhas reproduzidas
 
+> **Atualização de 16/12/2026 (BE-S7-14).** As duas falhas foram corrigidas e os testes não usam mais
+> `xfail`. O texto abaixo é o registro da revisão de 14/12.
+
 - Um `POST /admin/hackathons/{id}/finalistas` com agenda válida falha ao gravar
   `apresentacao_em`. O serviço remove o fuso antes de entregar o valor ao SQLModel 0.0.48.
   A seleção é revertida antes de gravar os avisos. As consultas pós-seleção e a repetição de uma

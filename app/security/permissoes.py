@@ -37,6 +37,13 @@ PAPEIS_TROCAVEIS = frozenset(
 )
 
 
+# Perfis cujo cadastro pelo gestor envia um convite por e-mail com link para a pessoa definir a
+# própria senha (RF08). O Mentor tem convite próprio, com perfil e termos (RN33).
+PERFIS_CONVIDADOS_POR_EMAIL = frozenset(
+    {PapelUsuario.COMITE_TECNICO, PapelUsuario.COMITE_CIENTIFICO}
+)
+
+
 def pode_trocar_papel(quem_gerencia: PapelUsuario, de: PapelUsuario, para: PapelUsuario) -> bool:
     return (
         de in PAPEIS_TROCAVEIS

@@ -41,9 +41,11 @@ A plataforma é **multi-organização**: empresas e instituições de ensino se 
 
 **Perfil próprio (RF05).** `PATCH /me` altera só o que a pessoa pode controlar: nome, instituição, curso e período; Mentor também empresa e área de atuação. Qualquer outro campo (`papel`, `ativo`, `situacao_conta`, `email`, `max_equipes`...) dá **422**, e `null` também: ninguém altera o próprio perfil de acesso nem a capacidade de mentoria. Trocar a senha (`POST /me/senha`) e o e-mail (`POST /me/email`) exige a **senha atual**. Uma senha atual errada dá **403** (a sessão continua válida) e conta para o bloqueio de tentativas, como no login: um token roubado não serve para adivinhar a senha.
 
-**Recuperação de senha (RF04).** `POST /auth/recuperar-senha` responde sempre **202** com a mesma mensagem, exista ou não conta com o e-mail (RNF14 a RNF17). Se a conta existir e puder entrar, o e-mail `RECUPERACAO_SENHA` leva um link de uso único (`FRONTEND_URL/redefinir-senha#token=...`, no fragmento, para o token não ir a logs de servidor) que vale `SENHA_RESET_MINUTOS`. Não recebem e-mail: endereço sem conta, conta desativada e conta sem senha (mentor que ainda não concluiu o convite). Um novo pedido gasta o link anterior, e pedidos dentro de `SENHA_RESET_INTERVALO_SEGUNDOS` não geram outro e-mail. `POST /auth/redefinir-senha` grava a senha (mesma regra do cadastro), encerra as sessões, libera um bloqueio por tentativas e confirma o e-mail. Link inexistente, vencido ou já usado dá sempre o mesmo **400**. Dois usos simultâneos do mesmo link resultam em um 204 e um 400. O banco guarda só o SHA-256 do token (`tokens_usuario`), nunca o valor.
+**Recuperação de senha (RF04).** `POST /auth/recuperar-senha` responde sempre **202** com a mesma mensagem, exista ou não conta com o e-mail (RNF14 a RNF17). Se a conta existir e puder entrar, o e-mail `RECUPERACAO_SENHA` leva um link de uso único (`FRONTEND_URL/redefinir-senha#token=...`, no fragmento, para o token não ir a logs de servidor) que vale `SENHA_RESET_MINUTOS`. Não recebem e-mail: endereço sem conta, conta desativada e conta sem senha, exceto a da equipe de gestão (o mentor que ainda não concluiu o convite usa o próprio convite). Um novo pedido gasta o link anterior, e pedidos dentro de `SENHA_RESET_INTERVALO_SEGUNDOS` não geram outro e-mail. `POST /auth/redefinir-senha` grava a senha (mesma regra do cadastro), encerra as sessões, libera um bloqueio por tentativas e confirma o e-mail. Link inexistente, vencido ou já usado dá sempre o mesmo **400**. Dois usos simultâneos do mesmo link resultam em um 204 e um 400. O banco guarda só o SHA-256 do token (`tokens_usuario`), nunca o valor.
 
 **Confirmação de e-mail (RF01).** O cadastro público envia o e-mail `CONFIRMACAO_EMAIL`; `POST /auth/confirmar-email` não exige login (o link costuma abrir em outro aparelho) e preenche `email_confirmado_em`. A confirmação é **informativa**: não bloqueia o login nem nenhuma rota, para não derrubar as contas existentes. Na troca de e-mail, o link vai ao **novo** endereço e a conta só passa a usá-lo quando ele for aberto; se outra conta tomar o endereço no meio do caminho, a confirmação dá 409. Quem ativou a conta por convite (mentor, RN33) já consta como confirmado. `POST /me/confirmacao-email` reenvia o link.
+
+**Convite do comitê (RF08, BE-S7-14).** Cadastrar um Comitê Técnico ou Comitê Científico envia o e-mail `DEFINICAO_SENHA`, com um link de uso único para a pessoa definir a própria senha em `/redefinir-senha`. O link vale `COMITE_CONVITE_MINUTOS`. `senha` é opcional para esses dois perfis: sem ela, a conta só entra depois de usar o link. Se o link vencer, a pessoa pede outro em `POST /auth/recuperar-senha`. Desativar a conta invalida o link. Os demais perfis não mudaram: Mentor tem o convite da RN33, e Participante e Organizador exigem senha inicial.
 
 **Gestão de usuários (RN24).** Quem pode cadastrar um perfil (tabela abaixo) também pode **listar, editar, desativar e reativar** esse perfil, e só ele: o Comitê Científico alcança Comitê Técnico e Mentor, o Organizador todos menos DEV. Regras:
 
@@ -53,6 +55,7 @@ A plataforma é **multi-organização**: empresas e instituições de ensino se 
 - Desativar bloqueia o acesso na hora (o token passa a dar 401), encerra as sessões e gasta os links pendentes; o histórico é preservado. Reativar devolve o acesso com a senha que a pessoa já tinha.
 - **Mentores** ficam de fora: editar, desativar e reativar um Mentor responde 409 e aponta para `/admin/mentores`, porque a reativação confere os termos da edição (RN33).
 - O e-mail não é editado pelo gestor: quem troca é o dono, com confirmação.
+- Cadastro, alteração, desativação e reativação ficam na [trilha de auditoria](auditoria.md), no fluxo `USUARIO` (RF07, BE-S7-14). Dos dados pessoais, a trilha guarda só quais campos mudaram.
 - Fora do alcance do gestor, a lista vem filtrada e as rotas por id respondem 403.
 
 **Perfis (RF06).** A ordem Organizador, Comitê Científico, Mentor, Comitê Técnico, Líder e Membro define só quem cadastra quem; não há herança de permissões. O líder técnico não é um perfil: é `membros_equipe.funcao = LIDER`.
@@ -96,6 +99,7 @@ Respostas: sem token, token inválido, vencido ou de conta desativada dão **401
 | `LOGIN_MAX_TENTATIVAS`   | `5`    | Falhas seguidas até bloquear a conta                                   |
 | `LOGIN_BLOQUEIO_MINUTOS` | `15`   | Duração do bloqueio                                                    |
 | `SENHA_RESET_MINUTOS`    | `30`   | Validade do link de redefinição de senha                               |
+| `COMITE_CONVITE_MINUTOS` | `1440` | Validade do link do convite ao comitê                                  |
 | `SENHA_RESET_INTERVALO_SEGUNDOS` | `60` | Intervalo mínimo entre dois pedidos de redefinição (e de reenvio da confirmação) da mesma conta; `0` desliga |
 | `EMAIL_CONFIRMACAO_MINUTOS` | `1440` | Validade do link de confirmação de e-mail                            |
 
@@ -163,7 +167,7 @@ POST /auth/login
 
 **4. Conta pendente.** Se `usuario.situacao_conta` for `PENDENTE`, mostre "aguardando validação do comprovante" e não abra as outras telas: a conta só consegue `GET /auth/me`, e as demais rotas protegidas respondem 403.
 
-**5. Tela "Cadastrar usuário"** (Organizador e Comitê Científico). Monte a lista de perfis com `GET /admin/usuarios/perfis`, sem copiar a hierarquia no front. Os demais perfis exigem senha inicial; para mentor, envie os cinco campos do cadastro, sem senha. A conta de mentor nasce inativa e o destinatário recebe um convite para concluir o próprio perfil e aceitar os termos:
+**5. Tela "Cadastrar usuário"** (Organizador e Comitê Científico). Monte a lista de perfis com `GET /admin/usuarios/perfis`, sem copiar a hierarquia no front. Comitê Técnico e Comitê Científico podem ir sem senha, porque recebem o convite por e-mail; Participante e Organizador exigem senha inicial; para mentor, envie os cinco campos do cadastro, sem senha. A conta de mentor nasce inativa e o destinatário recebe um convite para concluir o próprio perfil e aceitar os termos:
 
 ```
 GET /admin/usuarios/perfis      → 200  { "perfis": ["COMITE_TECNICO", "MENTOR"] }

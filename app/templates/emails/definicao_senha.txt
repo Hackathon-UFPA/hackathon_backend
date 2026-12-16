@@ -5,6 +5,7 @@ Olá, {{ nome }}.
 Você foi cadastrado(a) no Hackathon UFPA com o perfil {{ perfil }}. Para acessar a plataforma, defina a sua senha, caso necessário, pelo endereço abaixo.
 
 {% if perfil == "Mentor" %}Complete também seu perfil e aceite o regulamento e o termo de consentimento para ativar sua conta. O link é temporário e de uso único. Se expirar, solicite um novo convite ao Comitê Científico.
+{% else %}O link é temporário e de uso único. Se expirar, use a opção de recuperar a senha na tela de entrada.
 {% endif %}
 
 {% if link %}Definir senha: {{ link }}

@@ -7,6 +7,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.models import ComprovanteVinculo
 from app.services import autodeclaracao, comprovante_vinculo, submissao
 from app.services import inscricao as servico_inscricao
+from tests.helpers_email import emails_de
 from tests.test_autodeclaracao import ESTUDANTE, PROFISSIONAL, decl
 from tests.test_comprovantes import LINK, fila
 from tests.test_convites import com_token
@@ -72,17 +73,14 @@ def test_falha_apos_registrar_autodeclaracao_preserva_historico(client, decl, mo
     assert [item["tipo"] for item in decl.declaracoes(titular)] == ["ESTUDANTE", "PROFISSIONAL"]
 
 
-def test_falha_ao_recusar_comprovante_preserva_documento_e_conta(client, fila, monkeypatch):
+def test_falha_ao_recusar_comprovante_preserva_documento_e_conta(client, sql, fila, monkeypatch):
     usuario, comprovante = fila.enviar()
     antes = fila.linha(comprovante)
     commit = AsyncSession.commit
 
     async def falhar(db):
-        if any(
-            isinstance(item, ComprovanteVinculo) and str(item.id) == comprovante
-            for item in db.dirty
-        ):
-            await db.flush()
+        # A recusa e os avisos já foram enviados ao banco, mas ainda não confirmados
+        if any(isinstance(item, ComprovanteVinculo) and str(item.id) == comprovante for item in db):
             raise IntegrityError("recusar comprovante", {}, ValueError("check constraint simulada"))
         return await commit(db)
 
@@ -93,10 +91,14 @@ def test_falha_ao_recusar_comprovante_preserva_documento_e_conta(client, fila, m
 
     assert fila.linha(comprovante) == antes
     assert fila.conta(usuario) == "PENDENTE"
+    # RF21: recusa desfeita não deixa aviso para trás
+    assert emails_de(sql, usuario["email"]) == []
+    assert sql("SELECT 1 FROM notificacoes WHERE usuario_id = :u", u=usuario["id"]) == []
     assert (
         fila.decidir(client, comprovante, "recusar", motivo_recusa="Documento ilegível").status_code
         == 200
     )
+    assert len(emails_de(sql, usuario["email"])) == 1
 
 
 def test_reenvio_de_comprovante_trata_falha_de_integridade_sem_gravar(client, fila, monkeypatch):

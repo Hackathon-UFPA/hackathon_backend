@@ -705,7 +705,10 @@ def test_cadastro_dos_demais_perfis_preserva_contrato(client, gestor, novo_email
     assert resposta.json()["max_equipes"] == 2
     del dados["senha"]
     dados["email"] = novo_email()
-    assert client.post("/admin/usuarios", headers=headers(gestor), json=dados).status_code == 422
+    # RF08 (BE-S7-14): sem senha, o comitê recebe o convite; a conta já nasce ativa
+    resposta = client.post("/admin/usuarios", headers=headers(gestor), json=dados)
+    assert resposta.status_code == 201
+    assert resposta.json()["ativo"] is True
 
 
 def test_convite_nao_autentica_nem_acessa_rota_de_negocio(client, sql, criar_mentor, termos_mentor):

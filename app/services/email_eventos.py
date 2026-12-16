@@ -7,9 +7,18 @@ idempotência impede avisar duas vezes pelo mesmo fato. Mensagens de chat nunca 
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import FuncaoMembro, TipoEmail
+from app.const.enums import FuncaoMembro, StatusComprovante, TipoEmail
 from app.controllers.membro_equipe import listar_membros_com_usuario
-from app.models import Convite, Equipe, Protocolo, ResultadoProposta, Submissao, Usuario
+from app.models import (
+    ComprovanteVinculo,
+    Convite,
+    Equipe,
+    Hackathon,
+    Protocolo,
+    ResultadoProposta,
+    Submissao,
+    Usuario,
+)
 from app.services.email import enfileirar, link_front
 from app.utils.convite import chave_do_envio
 
@@ -131,3 +140,24 @@ async def avisar_resultado(db: AsyncSession, resultados: list[ResultadoProposta]
                 },
                 chave=f"resultado:{resultado.homologacao_id}:{resultado.equipe_id}:{usuario.id}",
             )
+
+
+async def avisar_comprovante_conferido(
+    db: AsyncSession, comprovante: ComprovanteVinculo, usuario: Usuario, hackathon: Hackathon
+) -> None:
+    """RF21: quem enviou o comprovante sabe se foi aprovado ou recusado. O motivo da recusa fica na
+    plataforma, em `GET /comprovantes/meus` (RNF16, RNF28)."""
+    await enfileirar(
+        db,
+        TipoEmail.COMPROVANTE_CONFERIDO,
+        destinatario_email=usuario.email,
+        destinatario_nome=usuario.nome,
+        usuario_id=usuario.id,
+        contexto={
+            "nome": _nome(usuario),
+            "hackathon_nome": hackathon.nome,
+            "aprovado": comprovante.status == StatusComprovante.APROVADO,
+            "link": link_front("/perfil"),
+        },
+        chave=f"comprovante:{comprovante.id}:{comprovante.status}",
+    )
