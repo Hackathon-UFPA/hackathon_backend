@@ -109,7 +109,7 @@ Respostas: sem token, token inválido, vencido ou de conta desativada dão **401
 docker compose exec app python -m app.scripts.criar_usuario --email organizador@ufpa.br --nome "Nome Completo" --papel ORGANIZADOR
 ```
 
-O acesso de mentores por convite temporário está implementado em [Mentores](mentores.md) (RN33, BE-S5-10), com o template e a fila do PR #15. Perfil, recuperação de senha, confirmação de e-mail e gestão de contas são a BE-S5-07, descritos acima. **Login social (Google/GitHub, Q17) não foi implementado**: depende de decisão e validação do grupo.
+O acesso de mentores por convite temporário está implementado em [Mentores](mentores.md) (RN33, BE-S5-10), com o template e a fila do PR #15. Perfil, recuperação de senha, confirmação de e-mail e gestão de contas são a BE-S5-07, descritos acima. **Login social (Google/GitHub, RF03, Q17) não foi implementado**: a BE-S7-13 decidiu **adiar** para depois do MVP ([Decisões de escopo](decisoes-de-escopo.md)). Se voltar ao escopo, precisa de card próprio, separado do login de senha.
 
 ## Diagramas da autenticação
 

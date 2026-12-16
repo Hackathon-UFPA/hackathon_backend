@@ -45,6 +45,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Auditoria](docs/auditoria.md): trilha única e imutável dos fluxos críticos, consulta administrativa e como registrar em um fluxo novo (BE-S7-10)
 - [Banco de dados](docs/banco-de-dados.md): tabelas, enums e migrations
 - [Matriz de requisitos](docs/matriz-de-requisitos.md): situação de cada RF, RN, RNF e questão, com rotas, código, migrations, testes e PRs (BE-S7-14)
+- [Decisões de escopo](docs/decisoes-de-escopo.md): OAuth, treinamento e Fase 4 adiados ou removidos, com a rastreabilidade (BE-S7-13)
 - [Divergências e decisões](docs/divergencias-e-decisoes.md): o que difere do requisito ou aguarda aprovação, e proposta de critérios de aceite (BE-S7-14)
 - [Guia de desenvolvimento](docs/desenvolvimento.md): como criar rotas, comandos e CI/CD
 - [Documentação da suíte de testes](docs/analise-de-testes.md): inventário dos testes existentes e novos, resultados da execução e recomendações de qualidade
@@ -59,8 +60,8 @@ Resumo por módulo. A situação de cada requisito está na [matriz de requisito
 |-----------------------------------------|--------------------|-----------|
 | Estrutura do projeto, Docker e CI       | —                  | Concluído |
 | Autenticação, perfis e cadastro de usuários | RF01, RF02, RF06 a RF08 | Concluído |
-| Perfil, recuperação de senha, confirmação de e-mail e gestão de contas | RF01, RF04, RF05, RF07 a RF09, RN24, BE-S5-07 | Concluído, exceto login social, que depende da Q17 (ver [Autenticação](docs/autenticacao.md)) |
-| Conteúdo institucional, regulamento, FAQ, cronograma e treinamento | RF10 a RF14, RF35, RF59, RN05, RNF20, BE-S5-12 | Concluído, exceto o aviso de mudança do treinamento (Q09); a transição de fases está em [Fases do edital](docs/fases-do-edital.md); ver [Conteúdo institucional](docs/conteudo-institucional.md) |
+| Perfil, recuperação de senha, confirmação de e-mail e gestão de contas | RF01, RF04, RF05, RF07 a RF09, RN24, BE-S5-07 | Concluído, exceto login social, adiado pela BE-S7-13 (ver [Autenticação](docs/autenticacao.md)) |
+| Conteúdo institucional, regulamento, FAQ, cronograma e treinamento | RF10 a RF14, RF35, RF59, RN05, RNF20, BE-S5-12 | Concluído; o aviso de mudança do treinamento foi descartado pela BE-S7-13; a transição de fases está em [Fases do edital](docs/fases-do-edital.md); ver [Conteúdo institucional](docs/conteudo-institucional.md) |
 | Organizações (multi-organização), vitrine pública e publicação de termos | — | Concluído |
 | Convites, aceite de participação e termos | RF18 a RF20      | Concluído |
 | Equipes e membros                       | RF18, RF24         | Concluído |

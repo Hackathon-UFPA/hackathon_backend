@@ -87,8 +87,8 @@ Administração em `/admin/hackathons/{id}/treinamento/...` (só Organizador/DEV
 
 ### Decisões e pendências
 
-- **RF36 (registrar participação no treinamento) continua removido.** Não há presença por integrante nem relatório. A recomendação é manter assim, porque depende da Q09 (onde será o treinamento); fica para **validação formal do grupo**.
-- **Aviso às equipes quando algo muda (RF35, Q09) não foi implementado.** Exigiria um tipo de e-mail novo e a decisão da Q09; as sessões e os materiais já guardam `atualizado_em`, que serve de base para o gatilho.
+- **RF36 (registrar participação no treinamento) continua removido.** Não há presença por integrante nem relatório. A BE-S7-13 decidiu manter assim até a resposta da Q09 (onde será o treinamento) estar documentada ([Decisões de escopo](decisoes-de-escopo.md)).
+- **Aviso às equipes quando algo muda (RF35, Q09) não foi implementado, e a BE-S7-13 decidiu não fazê-lo.** Exigiria um tipo de e-mail novo e a decisão da Q09; as sessões e os materiais já guardam `atualizado_em`, que serve de base para o gatilho.
 - **Política de links (Q14, RNF20)** é proposta e está centralizada em `app/validations/links.py`: ajustar lá muda todas as rotas.
 
 ## Tabelas
