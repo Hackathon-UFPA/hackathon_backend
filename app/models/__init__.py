@@ -44,6 +44,7 @@ from .hackathon import Hackathon
 from .marco_mentoria import MarcoMentoria
 from .material_treinamento import MaterialTreinamento
 from .membro_equipe import MembroEquipe
+from .mudanca_de_fase import MudancaDeFase
 from .nota_criterio_avaliacao import NotaCriterioAvaliacao
 from .notificacao import Notificacao, NotificacaoResultado
 from .organizacao import Organizacao
@@ -104,6 +105,7 @@ __all__ = [
     "MaterialTreinamento",
     "MembroEquipe",
     "MensagemChatMentoria",
+    "MudancaDeFase",
     "NotaCriterioAvaliacao",
     "NotaCriterioAvaliacaoTecnica",
     "Notificacao",
