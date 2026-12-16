@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.const.enums import CanalComunicado, EstadoComunicado, EtapaFunil, SituacaoEquipe
+from app.const.enums import EstadoComunicado, SituacaoEquipe
 
 # Qualquer coisa que abra uma marcação HTML (`<a`, `</p`, `<!--`, `<?`). `a < b` continua válido.
 _HTML = re.compile(r"<\s*[/!?]?\s*[A-Za-z!?-]")
@@ -16,6 +16,24 @@ _CONTROLE_CORPO = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 TITULO_MAX = 150
 CORPO_MAX = 5000
 LISTA_MAX = 100
+
+
+# Não ficam em `app/const/enums.py`: aquele módulo só tem enums que existem como tipo no banco.
+class CanalComunicado(StrEnum):
+    """Só a plataforma. E-mail de comunicado aguarda decisão do grupo (BE-S7-07)."""
+
+    PLATAFORMA = "PLATAFORMA"
+    EMAIL = "EMAIL"
+
+
+class EtapaFunil(StrEnum):
+    """Etapa da equipe no funil da edição, derivada dos dados (segmento por 'fase')."""
+
+    INSCRICAO_CONCLUIDA = "INSCRICAO_CONCLUIDA"
+    HOMOLOGADA = "HOMOLOGADA"
+    PROPOSTA_ENVIADA = "PROPOSTA_ENVIADA"
+    PROPOSTA_APROVADA = "PROPOSTA_APROVADA"
+    FINALISTA = "FINALISTA"
 
 
 class PapelSegmento(StrEnum):

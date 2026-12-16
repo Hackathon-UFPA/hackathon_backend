@@ -11,7 +11,6 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.const.enums import (
     EstadoComunicado,
-    EtapaFunil,
     SituacaoConta,
     SituacaoEquipe,
     StatusProposta,
@@ -32,7 +31,7 @@ from app.models import (
     Tema,
     Usuario,
 )
-from app.schemas.comunicado import PapelSegmento, Segmento
+from app.schemas.comunicado import EtapaFunil, PapelSegmento, Segmento
 
 # Primeiro número do par da trava consultiva por comunicado (o segundo é o hash do id).
 # Compartilhada pelo agendador e pela publicação manual: só um deles trabalha num comunicado.

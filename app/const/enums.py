@@ -202,23 +202,6 @@ class EstadoComunicado(StrEnum):
     CANCELADO = "CANCELADO"
 
 
-class CanalComunicado(StrEnum):
-    """Só a plataforma. E-mail de comunicado aguarda decisão do grupo (BE-S7-07)."""
-
-    PLATAFORMA = "PLATAFORMA"
-    EMAIL = "EMAIL"
-
-
-class EtapaFunil(StrEnum):
-    """Etapa da equipe no funil da edição, derivada dos dados (segmento por 'fase')."""
-
-    INSCRICAO_CONCLUIDA = "INSCRICAO_CONCLUIDA"
-    HOMOLOGADA = "HOMOLOGADA"
-    PROPOSTA_ENVIADA = "PROPOSTA_ENVIADA"
-    PROPOSTA_APROVADA = "PROPOSTA_APROVADA"
-    FINALISTA = "FINALISTA"
-
-
 class CanalNotificacao(StrEnum):
     PLATAFORMA = "PLATAFORMA"
     EMAIL = "EMAIL"  # reservado: depende da decisão Q16 e da infraestrutura de e-mail
