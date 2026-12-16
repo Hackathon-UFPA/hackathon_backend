@@ -45,6 +45,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Auditoria](docs/auditoria.md): trilha única e imutável dos fluxos críticos, consulta administrativa e como registrar em um fluxo novo (BE-S7-10)
 - [Banco de dados](docs/banco-de-dados.md): tabelas, enums e migrations
 - [Matriz de requisitos](docs/matriz-de-requisitos.md): situação de cada RF, RN, RNF e questão, com rotas, código, migrations, testes e PRs (BE-S7-14)
+- [Contratos finais, QA e homologação](docs/qa-contratos-finais.md): revisão do OpenAPI, smoke tests por perfil, erros 4xx e checklists de segurança e acessibilidade (BE-S7-12)
 - [Divergências e decisões](docs/divergencias-e-decisoes.md): o que difere do requisito ou aguarda aprovação, e proposta de critérios de aceite (BE-S7-14)
 - [Guia de desenvolvimento](docs/desenvolvimento.md): como criar rotas, comandos e CI/CD
 - [Documentação da suíte de testes](docs/analise-de-testes.md): inventário dos testes existentes e novos, resultados da execução e recomendações de qualidade
