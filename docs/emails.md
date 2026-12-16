@@ -34,16 +34,18 @@ ação do sistema (convite, inscrição, protocolo...)
 | Proposta enviada                              | `PROTOCOLO_PROPOSTA`  | O líder da equipe, com o protocolo       | RF28                |
 | Resultado homologado                          | `RESULTADO_PROPOSTA`  | Todos os integrantes, aprovada ou não    | RF33, RF60          |
 | Cadastro ou renovação de convite de mentor     | `DEFINICAO_SENHA`     | O mentor, com link temporário de uso único | RF37, RN33, BE-S5-10 |
+| Cadastro de Comitê Técnico ou Comitê Científico | `DEFINICAO_SENHA`   | A pessoa cadastrada, com link temporário de uso único para definir a senha | RF08, BE-S7-14 |
+| Comprovante aprovado ou recusado              | `COMPROVANTE_CONFERIDO` | Quem enviou o comprovante, sem o motivo da recusa | RF21, BE-S7-14 |
 
-`CONFIRMACAO_EMAIL` e `RECUPERACAO_SENHA` são usados desde a BE-S5-07 (veja [Autenticação](autenticacao.md)). `DEFINICAO_SENHA` já é usado pelo cadastro e convite de [mentores](mentores.md); seu uso para comitês segue pendente. Novos fluxos podem chamar `enfileirar` (veja mais abaixo):
+`CONFIRMACAO_EMAIL` e `RECUPERACAO_SENHA` são usados desde a BE-S5-07 (veja [Autenticação](autenticacao.md)). `DEFINICAO_SENHA` é usado pelo convite de [mentores](mentores.md) e pelo [cadastro de comitês](autenticacao.md). Novos fluxos podem chamar `enfileirar` (veja mais abaixo):
 
 | Tipo                | Uso                                                             | Quem recebe                              | Requisitos      | Tarefa      |
 |---------------------|-----------------------------------------------------------------|------------------------------------------|-----------------|-------------|
 | `CONFIRMACAO_EMAIL` | Cadastro público, reenvio (`POST /me/confirmacao-email`) e troca de e-mail (`POST /me/email`), com link de uso único | O endereço a confirmar (no caso da troca, o **novo**) | RF01            | BE-S5-07    |
 | `RECUPERACAO_SENHA` | Link temporário para redefinir a senha (`POST /auth/recuperar-senha`) | O e-mail da conta, só se ela existir e estiver ativa | RF04            | BE-S5-07    |
-| `DEFINICAO_SENHA`   | Acesso de mentores (RN33); comitês ainda sem gatilho            | O mentor                                 | RF08, RF37      | [BE-S5-10](mentores.md) |
+| `DEFINICAO_SENHA`   | Acesso de mentores (RN33) e de comitês (RF08)                   | O mentor ou o membro do comitê           | RF08, RF37      | [BE-S5-10](mentores.md), BE-S7-14 |
 
-Os e-mails de confirmação e de recuperação trazem o token no **fragmento** do link (`#token=...`) e têm chave de idempotência `confirmacao-email:{token_id}` e `recuperacao-senha:{token_id}`. Como o corpo tem um link de acesso, uma falha ao enfileirar registra no log só a classe do erro, nunca os parâmetros, que conteriam o link (`CHAVES_COM_LINK_SECRETO` em `app/services/email.py`).
+Os e-mails de confirmação e de recuperação trazem o token no **fragmento** do link (`#token=...`) e têm chave de idempotência `confirmacao-email:{token_id}` e `recuperacao-senha:{token_id}`. O convite do comitê segue o mesmo padrão, com `convite-comite:{token_id}`. Como o corpo tem um link de acesso, uma falha ao enfileirar registra no log só a classe do erro, nunca os parâmetros, que conteriam o link (`CHAVES_COM_LINK_SECRETO` em `app/services/email.py`).
 
 Mensagens de chat nunca geram e-mail (RN32): não existe tipo nem gatilho para elas.
 

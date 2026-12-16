@@ -140,7 +140,7 @@ Definidos como `ENUM` nativo no Postgres (migration) e espelhados em [`app/const
 | `canal_notificacao` | `PLATAFORMA`, `EMAIL` (reservado e sem uso: o e-mail é rastreado em `emails_outbox`) |
 | `status_envio_notificacao` | `PENDENTE`, `ENVIADO`, `FALHA` |
 | `tipo_notificacao` | `CONVITE`, `ACEITE`, `INSCRICAO`, `PROPOSTA`, `RESULTADO`, `MENTOR`, `CHAT`, `PRAZO`, `RESULTADO_FINAL`, `FINALISTA`, `COMUNICADO` |
-| `tipo_email` | `CONFIRMACAO_EMAIL`, `RECUPERACAO_SENHA`, `DEFINICAO_SENHA`, `CONVITE_EQUIPE`, `INSCRICAO_CONCLUIDA`, `EQUIPE_HOMOLOGADA`, `PROTOCOLO_PROPOSTA`, `RESULTADO_PROPOSTA` |
+| `tipo_email` | `CONFIRMACAO_EMAIL`, `RECUPERACAO_SENHA`, `DEFINICAO_SENHA`, `CONVITE_EQUIPE`, `INSCRICAO_CONCLUIDA`, `EQUIPE_HOMOLOGADA`, `PROTOCOLO_PROPOSTA`, `RESULTADO_PROPOSTA`, `ATRIBUICAO_MENTOR`, `COMPROVANTE_CONFERIDO` |
 | `status_email` | `PENDENTE`, `ENVIANDO`, `ENVIADO`, `FALHA` |
 | `estado_decisao_premiacao` | `APROVADA` |
 | `tipo_evento_premiacao` | `PREMIO_CRIADO`, `PREMIO_ATUALIZADO`, `PREMIO_REMOVIDO`, `PREMIO_ATRIBUIDO`, `ATRIBUICAO_REMOVIDA`, `PREMIACAO_APROVADA` |
@@ -201,6 +201,8 @@ Migration aditiva `V202612151000__auditoria_fluxos_criticos.sql`:
 - `eventos_auditoria`: trilha única (`fluxo`, `acao`, autor e perfil, referência, `antes` e `depois` em JSONB, data UTC). Sem chaves estrangeiras, para sobreviver à exclusão da edição, da equipe ou da conta. `sequencia` dá a ordem de gravação, e um gatilho copia a organização da edição. Gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE`.
 - `eventos_premiacao`: passa a recusar a exclusão direta; a exclusão da própria edição continua levando o histórico junto.
 BE-S7-07: `V202612152100__comunicados.sql` adiciona `COMUNICADO` a `tipo_notificacao`, `COMUNICACAO` a `fluxo_auditoria`, o enum `estado_comunicado` e as tabelas `comunicados` (imutável depois de publicada ou cancelada, nunca apagada) e `comunicado_destinatarios` (só inserção). Detalhes em [Comunicados](comunicados.md).
+
+BE-S7-14: `V202612161000__historico_de_contas_e_aviso_de_comprovante.sql` adiciona `USUARIO` a `fluxo_auditoria` e `COMPROVANTE_CONFERIDO` a `tipo_email`.
 
 - Enum novo: `fluxo_auditoria`. A ação é texto, para um fluxo novo não exigir migration.
 - Detalhes em [Auditoria](auditoria.md).
