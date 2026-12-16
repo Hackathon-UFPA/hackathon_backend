@@ -163,4 +163,11 @@ tags = [
         "name": "Lembretes de prazo",
         "description": "Rodadas do agendador de lembretes e disparo manual idempotente (BE-S7-06)",
     },
+    {
+        "name": "Comunicados",
+        "description": (
+            "Comunicados do Organizador a públicos da edição: rascunho, agendamento, "
+            "publicação e histórico (BE-S7-07, RF62)"
+        ),
+    },
 ]

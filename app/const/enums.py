@@ -192,6 +192,31 @@ class FluxoAuditoria(StrEnum):
     PREMIACAO = "PREMIACAO"
     EXPORTACAO = "EXPORTACAO"
     PAINEL = "PAINEL"
+    COMUNICACAO = "COMUNICACAO"  # comunicados da edição (BE-S7-07)
+
+
+class EstadoComunicado(StrEnum):
+    RASCUNHO = "RASCUNHO"
+    AGENDADO = "AGENDADO"
+    PUBLICADO = "PUBLICADO"
+    CANCELADO = "CANCELADO"
+
+
+class CanalComunicado(StrEnum):
+    """Só a plataforma. E-mail de comunicado aguarda decisão do grupo (BE-S7-07)."""
+
+    PLATAFORMA = "PLATAFORMA"
+    EMAIL = "EMAIL"
+
+
+class EtapaFunil(StrEnum):
+    """Etapa da equipe no funil da edição, derivada dos dados (segmento por 'fase')."""
+
+    INSCRICAO_CONCLUIDA = "INSCRICAO_CONCLUIDA"
+    HOMOLOGADA = "HOMOLOGADA"
+    PROPOSTA_ENVIADA = "PROPOSTA_ENVIADA"
+    PROPOSTA_APROVADA = "PROPOSTA_APROVADA"
+    FINALISTA = "FINALISTA"
 
 
 class CanalNotificacao(StrEnum):
@@ -219,6 +244,7 @@ class TipoNotificacao(StrEnum):
     PRAZO = "PRAZO"
     RESULTADO_FINAL = "RESULTADO_FINAL"  # resultado técnico definitivo (BE-S6-12)
     FINALISTA = "FINALISTA"  # convocação para apresentação (BE-S7-01)
+    COMUNICADO = "COMUNICADO"  # comunicado do Organizador (BE-S7-07); nunca gera e-mail
 
 
 class TipoOrganizacao(StrEnum):

@@ -11,6 +11,7 @@ from app.views.avaliacao_tecnica import router_avaliador as avaliacao_tecnica_av
 from app.views.cadastro_convite import router as cadastro_convite
 from app.views.chat_mentoria import router as chat_mentoria
 from app.views.comprovantes import router as comprovantes
+from app.views.comunicado import router as comunicado
 from app.views.conteudo import router as conteudo
 from app.views.conteudo import router_publico as conteudo_publico
 from app.views.convites import router as convites
@@ -71,6 +72,7 @@ router.include_router(mentoria)
 router.include_router(feedback_mentoria)
 router.include_router(chat_mentoria)
 router.include_router(lembretes)
+router.include_router(comunicado)
 router.include_router(painel_mentor)
 router.include_router(usuarios)
 router.include_router(mentores)

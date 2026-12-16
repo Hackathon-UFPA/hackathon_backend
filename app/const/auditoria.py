@@ -69,6 +69,12 @@ class AcaoAuditoria(StrEnum):
 
     PAINEL_CONSULTADO = "PAINEL_CONSULTADO"
 
+    COMUNICADO_CRIADO = "COMUNICADO_CRIADO"
+    COMUNICADO_AGENDADO = "COMUNICADO_AGENDADO"
+    COMUNICADO_PUBLICADO = "COMUNICADO_PUBLICADO"
+    COMUNICADO_CANCELADO = "COMUNICADO_CANCELADO"
+    COMUNICADO_DESTINATARIOS_CONSULTADOS = "COMUNICADO_DESTINATARIOS_CONSULTADOS"
+
 
 class ReferenciaAuditoria(StrEnum):
     """Tipo do registro a que o evento se refere (`referencia_id`)."""
@@ -82,6 +88,7 @@ class ReferenciaAuditoria(StrEnum):
     MENTOR = "MENTOR"
     PREMIO = "PREMIO"
     EXPORTACAO = "EXPORTACAO"
+    COMUNICADO = "COMUNICADO"
 
 
 A = AcaoAuditoria
@@ -144,6 +151,13 @@ FLUXOS: dict[FluxoAuditoria, tuple[A, ...]] = {
     ),
     FluxoAuditoria.EXPORTACAO: (A.EXPORTACAO_INICIADA,),
     FluxoAuditoria.PAINEL: (A.PAINEL_CONSULTADO,),
+    FluxoAuditoria.COMUNICACAO: (
+        A.COMUNICADO_CRIADO,
+        A.COMUNICADO_AGENDADO,
+        A.COMUNICADO_PUBLICADO,
+        A.COMUNICADO_CANCELADO,
+        A.COMUNICADO_DESTINATARIOS_CONSULTADOS,
+    ),
 }
 FLUXO_DA_ACAO = {acao: fluxo for fluxo, acoes in FLUXOS.items() for acao in acoes}
 
@@ -268,6 +282,20 @@ CAMPOS_PERMITIDOS: dict[ReferenciaAuditoria, frozenset[str]] = {
             "aprovada",
             "situacao",
             "trilha_codigo",
+        }
+    ),
+    # Sem título, corpo, lista de destinatários nem e-mail: só estado, datas, contagem e as chaves
+    # do segmento
+    ReferenciaAuditoria.COMUNICADO: frozenset(
+        {
+            "estado",
+            "agendado_para",
+            "total_destinatarios",
+            "segmento",
+            "canais",
+            "corrige_comunicado_id",
+            "limite",
+            "deslocamento",
         }
     ),
 }

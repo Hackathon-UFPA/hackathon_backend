@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     LEMBRETES_WORKER_ATIVO: bool = True
     LEMBRETES_INTERVALO_SEGUNDOS: int = Field(default=60, gt=0)
     LEMBRETES_FUSO: str = "America/Belem"
+    # Máximo de destinatários por comunicado (BE-S7-07); acima disso a publicação é recusada
+    COMUNICADO_MAX_DESTINATARIOS: int = Field(default=5000, gt=0)
 
     @model_validator(mode="after")
     def fuso_dos_lembretes_valido(self):
