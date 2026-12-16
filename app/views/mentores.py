@@ -73,12 +73,19 @@ async def listar(
     )
 
 
-@router.get("/{mentor_id}", response_model=MentorResponse, responses=ERROS_MENTOR)
+@router.get(
+    "/{mentor_id}",
+    response_model=MentorResponse,
+    responses=ERROS_MENTOR,
+    summary="Consultar um mentor",
+)
 async def consultar(
     mentor_id: UUID,
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(gestor_deste_mentor),
 ):
+    """Devolve o cadastro de um mentor, com a situação do convite e a capacidade de equipes. Acesso
+    restrito a quem gerencia mentores."""
     return await service.consultar(db, mentor_id)
 
 
