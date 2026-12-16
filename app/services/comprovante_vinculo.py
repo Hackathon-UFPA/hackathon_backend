@@ -25,7 +25,7 @@ from app.exceptions.inscricao import (
     comprovante_ja_decidido,
     comprovante_nao_encontrado,
 )
-from app.models import AutodeclaracaoVinculo, ComprovanteVinculo, Usuario
+from app.models import AutodeclaracaoVinculo, ComprovanteVinculo, Hackathon, Usuario
 from app.schemas.autodeclaracao import AutodeclaracaoResponse
 from app.schemas.comprovante_vinculo import (
     ComprovanteAdminResponse,
@@ -34,7 +34,9 @@ from app.schemas.comprovante_vinculo import (
     UsuarioResumo,
 )
 from app.services.edicao_participante import resolver_edicao
+from app.services.email_eventos import avisar_comprovante_conferido
 from app.services.inscricao import reavaliar_equipe_do_usuario
+from app.services.notificacao_eventos import notificar_comprovante_conferido
 
 
 def _resposta(
@@ -88,6 +90,14 @@ async def _comprovante_pendente(db: AsyncSession, comprovante_id: UUID) -> Compr
     return comprovante
 
 
+async def _avisar(db: AsyncSession, comprovante: ComprovanteVinculo, usuario: Usuario) -> None:
+    """RF21: a pessoa fica sabendo do resultado pela central e por e-mail. O e-mail é o que chega a
+    quem tem a conta pendente, que ainda não abre a central."""
+    hackathon = await db.get(Hackathon, comprovante.hackathon_id)
+    await notificar_comprovante_conferido(db, comprovante)
+    await avisar_comprovante_conferido(db, comprovante, usuario, hackathon)
+
+
 async def aprovar(
     db: AsyncSession, validador: Usuario, comprovante_id: UUID
 ) -> ComprovanteAdminResponse:
@@ -108,6 +118,7 @@ async def aprovar(
     await db.flush()
 
     try:
+        await _avisar(db, comprovante, usuario)
         await reavaliar_equipe_do_usuario(db, comprovante.hackathon_id, usuario.id)
         await db.commit()
     except Exception:
@@ -130,13 +141,16 @@ async def recusar(
     comprovante.validado_por = validador.id
     comprovante.validado_em = datetime.now(UTC)
     db.add(comprovante)
+    usuario = await db.get(Usuario, comprovante.usuario_id)
     try:
+        # Antes dos avisos: eles engolem os próprios erros e não podem esconder um da recusa
+        await db.flush()
+        await _avisar(db, comprovante, usuario)
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
         erro_de_integridade_sql(error)
     await db.refresh(comprovante)
-    usuario = await db.get(Usuario, comprovante.usuario_id)
     ids = [comprovante.autodeclaracao_id] if comprovante.autodeclaracao_id else []
     declaracoes = await get_autodeclaracoes_por_id(db, ids)
     return _resposta(comprovante, usuario, declaracoes.get(comprovante.autodeclaracao_id))

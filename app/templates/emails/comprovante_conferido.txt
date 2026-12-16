@@ -1,0 +1,13 @@
+Conferência do comprovante
+
+Olá, {{ nome }}.
+
+O seu comprovante de vínculo {{ 'na edição ' ~ hackathon_nome if hackathon_nome else 'no Hackathon UFPA' }} {{ 'foi aprovado.' if aprovado else 'foi recusado.' }}
+
+{% if not aprovado %}O motivo está na plataforma. Você pode enviar outro comprovante enquanto as inscrições estiverem abertas.
+
+{% endif %}
+{% if link %}Ver comprovante: {{ link }}
+
+{% endif %}--
+Mensagem automática do Hackathon UFPA. Não responda este e-mail.

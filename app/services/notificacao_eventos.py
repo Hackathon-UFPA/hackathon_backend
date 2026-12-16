@@ -9,9 +9,9 @@ from uuid import UUID
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import FuncaoMembro, StatusConvite, TipoNotificacao
+from app.const.enums import FuncaoMembro, StatusComprovante, StatusConvite, TipoNotificacao
 from app.controllers.membro_equipe import listar_membros
-from app.models import Convite, Equipe, Protocolo, Submissao, Usuario
+from app.models import ComprovanteVinculo, Convite, Equipe, Protocolo, Submissao, Usuario
 from app.services.notificacao import notificar
 from app.utils.convite import chave_do_envio
 
@@ -138,5 +138,30 @@ async def notificar_protocolo_proposta(
             "equipe_id": equipe.id,
             "submissao_id": proposta.id,
             "protocolo_numero": protocolo.numero,
+        },
+    )
+
+
+async def notificar_comprovante_conferido(
+    db: AsyncSession, comprovante: ComprovanteVinculo
+) -> None:
+    """RF21: quem enviou o comprovante é avisado da aprovação ou da recusa. O motivo não vai no
+    aviso: a pessoa o consulta em `GET /comprovantes/meus`."""
+    aprovado = comprovante.status == StatusComprovante.APROVADO
+    await notificar(
+        db,
+        [comprovante.usuario_id],
+        TipoNotificacao.INSCRICAO,
+        "Comprovante aprovado" if aprovado else "Comprovante recusado",
+        "O seu comprovante de vínculo foi aprovado."
+        if aprovado
+        else "O seu comprovante de vínculo foi recusado. Veja o motivo e envie outro.",
+        chave=f"comprovante:{comprovante.id}:{comprovante.status}",
+        referencia_tipo="COMPROVANTE",
+        referencia_id=comprovante.id,
+        dados={
+            "comprovante_id": comprovante.id,
+            "hackathon_id": comprovante.hackathon_id,
+            "evento": "COMPROVANTE_APROVADO" if aprovado else "COMPROVANTE_RECUSADO",
         },
     )

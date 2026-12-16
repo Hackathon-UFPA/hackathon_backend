@@ -207,6 +207,7 @@ class FluxoAuditoria(StrEnum):
     EXPORTACAO = "EXPORTACAO"
     PAINEL = "PAINEL"
     COMUNICACAO = "COMUNICACAO"  # comunicados da edição (BE-S7-07)
+    USUARIO = "USUARIO"  # gestão de contas pelo Organizador e Comitê Científico (RF07, BE-S7-14)
 
 
 class EstadoComunicado(StrEnum):
@@ -274,6 +275,7 @@ class TipoEmail(StrEnum):
     PROTOCOLO_PROPOSTA = "PROTOCOLO_PROPOSTA"
     RESULTADO_PROPOSTA = "RESULTADO_PROPOSTA"
     ATRIBUICAO_MENTOR = "ATRIBUICAO_MENTOR"
+    COMPROVANTE_CONFERIDO = "COMPROVANTE_CONFERIDO"
 
 
 class StatusEmail(StrEnum):

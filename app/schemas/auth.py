@@ -13,6 +13,7 @@ from pydantic import (
 
 from app.const.enums import PapelUsuario, TipoIntegrante, TipoOrganizacao
 from app.schemas.usuario import UsuarioCreate, UsuarioResponse
+from app.security.permissoes import PERFIS_CONVIDADOS_POR_EMAIL
 from app.security.senha import SENHA_MAX_CARACTERES, SENHA_MIN_CARACTERES, validar_forca_da_senha
 
 # O arquivo fica em um serviço externo (ex.: Cloudinary); a API guarda só o link
@@ -120,7 +121,7 @@ class TokenResponse(BaseModel):
     usuario: UsuarioResponse = Field(description="Dados de quem entrou, com o papel e a situação")
 
 
-# RF07/RF08: senha inicial para demais perfis; mentor define a própria senha por convite (RN33).
+# RF07/RF08: comitês e mentor definem a própria senha por convite; os demais recebem uma inicial.
 class UsuarioAdminCreate(UsuarioCreate):
     hackathon_id: UUID | None = Field(
         default=None, description="Obrigatório somente para MENTOR: edição do convite RN33"
@@ -128,7 +129,9 @@ class UsuarioAdminCreate(UsuarioCreate):
     senha: SenhaNova | None = Field(
         default=None,
         description=(
-            f"Obrigatória para demais perfis; não enviar para MENTOR (RN33). {DESCRICAO_DA_SENHA}"
+            "Opcional para COMITE_TECNICO e COMITE_CIENTIFICO, que recebem por e-mail um link para "
+            "definir a própria senha (RF08); não enviar para MENTOR (RN33); obrigatória para os "
+            f"demais perfis. {DESCRICAO_DA_SENHA}"
         ),
         examples=["segredo123"],
     )
@@ -149,7 +152,7 @@ class UsuarioAdminCreate(UsuarioCreate):
         if self.papel == PapelUsuario.MENTOR:
             if self.senha is not None:
                 raise ValueError("O próprio mentor define a senha pelo convite (RN33)")
-        elif self.senha is None:
+        elif self.senha is None and self.papel not in PERFIS_CONVIDADOS_POR_EMAIL:
             raise ValueError("Senha inicial obrigatória para este perfil")
         return self
 

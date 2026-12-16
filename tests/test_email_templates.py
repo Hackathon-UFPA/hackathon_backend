@@ -27,6 +27,8 @@ VALORES = {
     "protocolo_numero": "HK2026-000123",
     "enviado_em": datetime(2026, 11, 12, 15, 30, tzinfo=UTC),
     "aprovada": True,
+    "hackathon_nome": "Hackathon UFPA 2026",
+    "aprovado": True,
 }
 
 

@@ -10,9 +10,17 @@ from app.const.enums import FinalidadeToken, TipoEmail
 from app.controllers.token_usuario import existe_token_recente, invalidar_tokens
 from app.controllers.usuario import get_usuario, get_usuario_by_email
 from app.exceptions.auth import link_invalido
+from app.models import Usuario
+from app.security.permissoes import PAPEIS_TROCAVEIS
 from app.security.senha import gerar_hash
 from app.services.email import enfileirar, link_front
 from app.services.token_usuario import agora_utc, consumir, emitir
+
+
+def _pode_redefinir(usuario: Usuario) -> bool:
+    """Sem senha, só a equipe de gestão: o membro de comitê cadastrado sem senha recupera por aqui
+    um convite vencido (RF08). O caminho do Mentor sem senha é o convite dele (RN33)."""
+    return usuario.ativo and (usuario.senha_hash is not None or usuario.papel in PAPEIS_TROCAVEIS)
 
 
 async def solicitar(db: AsyncSession, email: str) -> None:
@@ -20,8 +28,8 @@ async def solicitar(db: AsyncSession, email: str) -> None:
     diferencie os casos: quem chama responde sempre o mesmo, e a rota não serve para descobrir
     quais e-mails têm conta (RNF14 a RNF17).
 
-    Ficam sem e-mail: endereço sem conta, conta desativada e conta sem senha (mentor que ainda
-    não concluiu o convite: o caminho dele é o convite). Pedidos em sequência dentro do
+    Ficam sem e-mail: endereço sem conta, conta desativada e conta sem senha que
+    segue outro caminho (veja `_pode_redefinir`). Pedidos em sequência dentro do
     intervalo mínimo também não geram outro e-mail.
     """
     encontrado = await get_usuario_by_email(db, email)
@@ -29,7 +37,7 @@ async def solicitar(db: AsyncSession, email: str) -> None:
         return
     # Trava a conta: dois pedidos simultâneos se enfileiram e o segundo vê o intervalo
     usuario = await get_usuario(db, encontrado.id, bloquear=True)
-    if usuario is None or not usuario.ativo or usuario.senha_hash is None:
+    if usuario is None or not _pode_redefinir(usuario):
         await db.rollback()
         return
     desde = agora_utc() - timedelta(seconds=settings.SENHA_RESET_INTERVALO_SEGUNDOS)

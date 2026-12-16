@@ -4,7 +4,9 @@ from uuid import UUID
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import FinalidadeToken, PapelUsuario
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
+from app.const.config import settings
+from app.const.enums import FinalidadeToken, PapelUsuario, TipoEmail
 from app.controllers.token_usuario import invalidar_tokens
 from app.controllers.usuario import (
     contar_organizadores_ativos,
@@ -26,12 +28,65 @@ from app.schemas.auth import UsuarioAdminCreate
 from app.schemas.perfil import UsuarioAdminUpdate
 from app.security.organizacao import garantir_hackathon_da_organizacao, mesma_organizacao
 from app.security.permissoes import (
+    PERFIS_CONVIDADOS_POR_EMAIL,
     perfis_cadastraveis,
     pode_cadastrar,
     pode_gerenciar,
     pode_trocar_papel,
 )
 from app.security.senha import gerar_hash
+from app.services import auditoria
+from app.services.email import enfileirar, link_front
+from app.services.token_usuario import emitir
+
+NOME_DO_PERFIL = {
+    PapelUsuario.COMITE_TECNICO: "Comitê Técnico",
+    PapelUsuario.COMITE_CIENTIFICO: "Comitê Científico",
+}
+
+
+def _registrar(
+    db: AsyncSession,
+    acao: AcaoAuditoria,
+    ator: Usuario,
+    alvo: Usuario,
+    *,
+    antes: dict | None = None,
+    depois: dict,
+) -> None:
+    """RF07: a mudança entra na trilha da organização da conta. Participante não tem organização:
+    vale a de quem agiu."""
+    auditoria.registrar(
+        db,
+        acao=acao,
+        ator=ator,
+        referencia=ReferenciaAuditoria.USUARIO,
+        referencia_id=alvo.id,
+        organizacao_id=alvo.organizacao_id or ator.organizacao_id,
+        antes=antes,
+        depois=depois,
+    )
+
+
+async def _convidar_para_o_comite(db: AsyncSession, usuario: Usuario) -> None:
+    """RF08: o cadastro no comitê manda o convite por e-mail, com um link de uso único para a
+    pessoa definir a própria senha. Vencido o link, ela pede outro em `/auth/recuperar-senha`."""
+    token, registro = await emitir(
+        db, usuario.id, FinalidadeToken.REDEFINICAO_SENHA, settings.COMITE_CONVITE_MINUTOS
+    )
+    await enfileirar(
+        db,
+        TipoEmail.DEFINICAO_SENHA,
+        destinatario_email=usuario.email,
+        destinatario_nome=usuario.nome,
+        usuario_id=usuario.id,
+        contexto={
+            "nome": usuario.nome or NOME_DO_PERFIL[usuario.papel],
+            "perfil": NOME_DO_PERFIL[usuario.papel],
+            "link": link_front(f"/redefinir-senha#token={token}"),
+        },
+        chave=f"convite-comite:{registro.id}",
+    )
 
 
 async def cadastrar_usuario_por_perfil(
@@ -76,8 +131,17 @@ async def cadastrar_usuario_por_perfil(
             **dados.model_dump(exclude={"senha", "email", "hackathon_id"}),
             email=dados.email.lower(),
             organizacao_id=organizacao_id,
-            senha_hash=await asyncio.to_thread(gerar_hash, dados.senha),
+            senha_hash=await asyncio.to_thread(gerar_hash, dados.senha) if dados.senha else None,
         ),
+    )
+    if usuario.papel in PERFIS_CONVIDADOS_POR_EMAIL:
+        await _convidar_para_o_comite(db, usuario)
+    _registrar(
+        db,
+        AcaoAuditoria.USUARIO_CADASTRADO,
+        quem_cadastra,
+        usuario,
+        depois={"papel": usuario.papel, "ativo": usuario.ativo},
     )
     await db.commit()
     return usuario
@@ -140,6 +204,9 @@ async def atualizar(
 
     valores = dados.model_dump(exclude_unset=True)
     novo_papel = valores.pop("papel", None)
+    papel_anterior = alvo.papel
+    # São dados pessoais: a trilha diz quais mudaram, sem guardar os valores
+    alterados = sorted(campo for campo, valor in valores.items() if getattr(alvo, campo) != valor)
     if novo_papel is not None and novo_papel != alvo.papel:
         if alvo.id == quem_gerencia.id:
             operacao_sobre_si_mesmo()
@@ -160,6 +227,19 @@ async def atualizar(
         setattr(alvo, campo, valor)
     alvo.atualizado_em = datetime.now(UTC)
     db.add(alvo)
+    mudou_papel = alvo.papel != papel_anterior
+    if mudou_papel or alterados:
+        _registrar(
+            db,
+            AcaoAuditoria.USUARIO_ALTERADO,
+            quem_gerencia,
+            alvo,
+            antes={"papel": papel_anterior} if mudou_papel else None,
+            depois={
+                **({"papel": alvo.papel} if mudou_papel else {}),
+                "campos_alterados": [*(["papel"] if mudou_papel else []), *alterados],
+            },
+        )
     await db.commit()
     return alvo
 
@@ -187,6 +267,14 @@ async def desativar(db: AsyncSession, quem_gerencia: Usuario, usuario_id: UUID) 
     db.add(alvo)
     for finalidade in FinalidadeToken:
         await invalidar_tokens(db, alvo.id, finalidade, agora)
+    _registrar(
+        db,
+        AcaoAuditoria.USUARIO_DESATIVADO,
+        quem_gerencia,
+        alvo,
+        antes={"ativo": True},
+        depois={"ativo": False},
+    )
     await db.commit()
     return alvo
 
@@ -201,5 +289,13 @@ async def reativar(db: AsyncSession, quem_gerencia: Usuario, usuario_id: UUID) -
     alvo.ativo = True
     alvo.atualizado_em = datetime.now(UTC)
     db.add(alvo)
+    _registrar(
+        db,
+        AcaoAuditoria.USUARIO_REATIVADO,
+        quem_gerencia,
+        alvo,
+        antes={"ativo": False},
+        depois={"ativo": True},
+    )
     await db.commit()
     return alvo
