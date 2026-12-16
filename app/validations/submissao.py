@@ -1,11 +1,15 @@
 from datetime import UTC, datetime
 
+from app.const.fases import STATUS_COM_ENVIO_DE_PROPOSTA
 from app.models import Hackathon, Submissao
 from app.validations.inscricao import como_utc
 
 
 def propostas_abertas(hackathon: Hackathon, agora: datetime | None = None) -> bool:
-    """O envio exige os dois limites do prazo, independentemente do prazo de inscrições."""
+    """O envio exige os dois limites do prazo, independentemente do prazo de inscrições, e a
+    edição em um status que aceite propostas (RF59). Edição sem status segue só as datas."""
+    if hackathon.status is not None and hackathon.status not in STATUS_COM_ENVIO_DE_PROPOSTA:
+        return False
     inicio, fim = hackathon.propostas_inicio, hackathon.propostas_fim
     if inicio is None or fim is None:
         return False
