@@ -33,8 +33,10 @@ from .designacao_projeto_final import ConflitoProjetoFinal, DesignacaoProjetoFin
 from .email_outbox import EmailOutbox
 from .entrega_mentoria import EntregaMentoria
 from .equipe import Equipe
+from .evento_auditoria import EventoAuditoria
 from .evento_mentoria import EventoNotificacaoMentoria
 from .execucao_lembrete import ExecucaoLembrete
+from .exportacao import ExportacaoCsv
 from .faq_item import FaqItem
 from .fase_cronograma import FaseCronograma
 from .feedback_mentoria import FeedbackMentoria
@@ -46,7 +48,9 @@ from .membro_equipe import MembroEquipe
 from .nota_criterio_avaliacao import NotaCriterioAvaliacao
 from .notificacao import Notificacao, NotificacaoResultado
 from .organizacao import Organizacao
+from .premiacao import AtribuicaoPremio, DecisaoPremiacao, EventoPremiacao, Premio
 from .protocolo import Protocolo
+from .publicacao_resultado import PublicacaoResultado
 from .resultado import HomologacaoResultado, ResultadoProposta
 from .resultado_final import HomologacaoResultadoFinal, ResultadoProjetoFinal
 from .rubrica import Rubrica
@@ -81,12 +85,19 @@ __all__ = [
     "Equipe",
     "FaqItem",
     "FeedbackMentoria",
+    "AtribuicaoPremio",
+    "DecisaoPremiacao",
+    "EventoPremiacao",
     "Finalista",
+    "Premio",
+    "PublicacaoResultado",
     "SelecaoFinalistas",
     "TrilhaSelecaoFinalistas",
     "FaseCronograma",
+    "EventoAuditoria",
     "EventoNotificacaoMentoria",
     "EventoSolicitacaoDados",
+    "ExportacaoCsv",
     "Hackathon",
     "HomologacaoResultado",
     "HomologacaoResultadoFinal",

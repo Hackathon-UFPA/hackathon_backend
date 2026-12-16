@@ -49,7 +49,7 @@ Chave por usuário: `prazo:{tipo_prazo}:{ref_id}:{prazo em epoch UTC}:{janela}`.
 
 ## Registro de execuções
 
-Tabela `execucoes_lembrete` (migration `V202612101000__lembretes_prazo.sql`), uma linha por edição e rodada, **só** quando houve candidatos ou falhas; rodadas vazias vão apenas para o log (`DEBUG`). Campos: `hackathon_id`, `origem` (`AGENDADOR` ou `MANUAL`), `referencia_agora`, `iniciada_em`, `concluida_em`, `candidatos`, `enviados`, `falhas`, `erro` (só a classe do erro, até 500 caracteres, sem destinatário nem texto). Não há mudança em `tipo_notificacao`: `PRAZO` já existia.
+Tabela `execucoes_lembrete` (migration `V202612152000__lembretes_prazo.sql`), uma linha por edição e rodada, **só** quando houve candidatos ou falhas; rodadas vazias vão apenas para o log (`DEBUG`). Campos: `hackathon_id`, `origem` (`AGENDADOR` ou `MANUAL`), `referencia_agora`, `iniciada_em`, `concluida_em`, `candidatos`, `enviados`, `falhas`, `erro` (só a classe do erro, até 500 caracteres, sem destinatário nem texto). Não há mudança em `tipo_notificacao`: `PRAZO` já existia.
 
 ## Endpoints
 

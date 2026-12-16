@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import CAMPOS_DA_EDICAO, AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import PapelUsuario, StatusHackathon
 from app.controllers.avaliacao_tecnica import existe_avaliacao_tecnica
 from app.controllers.equipe import get_hackathon_by_id
@@ -21,6 +22,7 @@ from app.exceptions.projeto_final import hackathon_encerrado, quantidade_tecnica
 from app.models import Hackathon, Usuario
 from app.schemas.hackathon import HackathonCreate, HackathonResponse, HackathonUpdate
 from app.security.organizacao import mesma_organizacao
+from app.services import auditoria
 from app.utils.generic_db_operations import atualizar_instancia
 from app.validations.inscricao import como_utc
 
@@ -102,6 +104,16 @@ async def criar(db: AsyncSession, dados: HackathonCreate, criador: Usuario) -> H
     _validar(hackathon)
     try:
         await salvar_hackathon(db, hackathon)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.EDICAO_CRIADA,
+            ator=criador,
+            referencia=ReferenciaAuditoria.EDICAO,
+            referencia_id=hackathon.id,
+            hackathon_id=hackathon.id,
+            organizacao_id=hackathon.organizacao_id,
+            depois=auditoria.retrato(hackathon, CAMPOS_DA_EDICAO),
+        )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
@@ -128,7 +140,9 @@ async def validar_alteracao_da_quantidade_tecnica(
         quantidade_tecnica_travada()
 
 
-async def editar(db: AsyncSession, hackathon_id: UUID, dados: HackathonUpdate) -> HackathonResponse:
+async def editar(
+    db: AsyncSession, hackathon_id: UUID, dados: HackathonUpdate, ator: Usuario
+) -> HackathonResponse:
     try:
         hackathon = await get_hackathon_para_atualizar(db, hackathon_id)
         if hackathon is None:
@@ -137,10 +151,25 @@ async def editar(db: AsyncSession, hackathon_id: UUID, dados: HackathonUpdate) -
             await validar_alteracao_da_quantidade_tecnica(
                 db, hackathon, dados.avaliadores_por_projeto_final, dados.status
             )
+        antes = auditoria.retrato(hackathon, CAMPOS_DA_EDICAO)
         await atualizar_instancia(hackathon, dados)
         _normalizar_datas(hackathon)
         _validar(hackathon)
         await salvar_hackathon(db, hackathon)
+        auditoria.registrar_alteracao(
+            db,
+            acao=(
+                AcaoAuditoria.STATUS_DA_EDICAO_ALTERADO
+                if antes["status"] != hackathon.status
+                else AcaoAuditoria.EDICAO_ALTERADA
+            ),
+            ator=ator,
+            referencia=ReferenciaAuditoria.EDICAO,
+            referencia_id=hackathon.id,
+            hackathon_id=hackathon.id,
+            antes=antes,
+            depois=auditoria.retrato(hackathon, CAMPOS_DA_EDICAO),
+        )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
@@ -152,13 +181,24 @@ async def editar(db: AsyncSession, hackathon_id: UUID, dados: HackathonUpdate) -
     return await _com_organizacao(db, hackathon)
 
 
-async def excluir(db: AsyncSession, hackathon_id: UUID) -> None:
+async def excluir(db: AsyncSession, hackathon_id: UUID, ator: Usuario) -> None:
     """Só exclui edição sem nada ligado (equipes, temas, termos...). Com dados, a FK recusa e
     a resposta é 409: nesse caso o caminho é mudar o status para CANCELADO."""
     try:
         hackathon = await get_hackathon_para_atualizar(db, hackathon_id)
         if hackathon is None:
             hackathon_nao_encontrado()
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.EDICAO_EXCLUIDA,
+            ator=ator,
+            referencia=ReferenciaAuditoria.EDICAO,
+            referencia_id=hackathon.id,
+            hackathon_id=hackathon.id,
+            # Informada aqui porque a edição deixa de existir na mesma transação
+            organizacao_id=hackathon.organizacao_id,
+            antes=auditoria.retrato(hackathon, CAMPOS_DA_EDICAO),
+        )
         await excluir_hackathon(db, hackathon)
         await db.commit()
     except IntegrityError as error:

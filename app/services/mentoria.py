@@ -9,6 +9,7 @@ from sqlalchemy.orm import defer
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import PapelUsuario, SituacaoEquipe, StatusHackathon, TipoMarcoMentoria
 from app.controllers import feedback_mentoria as feedbacks
 from app.controllers import mentoria as controller
@@ -42,6 +43,7 @@ from app.schemas.mentoria import (
     SubmissaoFinalResponse,
 )
 from app.security.organizacao import mesma_organizacao
+from app.services import auditoria
 from app.services.atribuicao_mentor import exigir_edicao_nao_encerrada
 from app.services.conteudo import agora_utc, edicao
 from app.services.convite import exigir_lider
@@ -428,6 +430,16 @@ async def registrar_submissao_final(
         conteudo_hash=conteudo_hash,
     )
     db.add(submissao)
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria.SUBMISSAO_FINAL_ENVIADA,
+        ator=usuario,
+        referencia=ReferenciaAuditoria.PROPOSTA,
+        referencia_id=proposta_id,
+        hackathon_id=hackathon.id,
+        antes={"versao": submissao.numero - 1} if existente else None,
+        depois={"equipe_id": equipe.id, "versao": submissao.numero, "entrega_id": entrega.id},
+    )
     await _confirmar(
         db, avisar=lambda: avisar_submissao_final(db, entrega, submissao.id if reenvio else None)
     )

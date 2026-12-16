@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.views.atribuicoes_mentor import router as atribuicoes_mentor
+from app.views.auditoria import router as auditoria
 from app.views.auth import router as auth
 from app.views.autodeclaracao import router as autodeclaracao
 from app.views.avaliacao import router_admin as avaliacao_admin
@@ -18,6 +19,7 @@ from app.views.dados_pessoais import router_titular as dados_pessoais_titular
 from app.views.emails import router as emails
 from app.views.equipe import router as equipes
 from app.views.equipe import router_publico as equipes_publico
+from app.views.exportacao import router as exportacao
 from app.views.feedback_mentoria import router as feedback_mentoria
 from app.views.finalistas import router_admin as finalistas_admin
 from app.views.finalistas import router_equipe as finalistas_equipe
@@ -34,8 +36,12 @@ from app.views.nota_final import router_admin as nota_final_admin
 from app.views.nota_final import router_equipe as nota_final_equipe
 from app.views.notificacoes import router as notificacoes
 from app.views.organizacoes import router as organizacoes
+from app.views.painel_admin import router as painel_admin
 from app.views.painel_mentor import router as painel_mentor
 from app.views.perfil import router as perfil
+from app.views.premiacao import router as premiacao
+from app.views.publicacao_resultado import router_admin as publicacao_admin
+from app.views.publicacao_resultado import router_publico as publicacao_publico
 from app.views.regulamento import router as regulamento
 from app.views.resultado import router_admin as resultado_admin
 from app.views.resultado import router_equipe as resultado_equipe
@@ -90,6 +96,8 @@ router.include_router(temas_hackathon)
 router.include_router(temas)
 router.include_router(rubrica)
 router.include_router(emails)
+router.include_router(exportacao)
+router.include_router(auditoria)
 router.include_router(avaliacao_admin)
 router.include_router(avaliacao_avaliador)
 router.include_router(avaliacao_tecnica_admin)
@@ -106,4 +114,8 @@ router.include_router(dados_pessoais_titular)
 router.include_router(dados_pessoais_admin)
 router.include_router(finalistas_admin)
 router.include_router(finalistas_equipe)
+router.include_router(painel_admin)
+router.include_router(premiacao)
+router.include_router(publicacao_admin)
+router.include_router(publicacao_publico)
 router.include_router(notificacoes)

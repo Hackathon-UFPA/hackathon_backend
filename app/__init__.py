@@ -118,14 +118,46 @@ tags = [
         "description": "Homologação do resultado e divulgação das propostas aprovadas (RF31, RF32)",
     },
     {
+        "name": "Premiações",
+        "description": (
+            "Catálogo de prêmios por trilha, atribuição a finalistas e decisão do "
+            "Organizador (BE-S7-02)"
+        ),
+    },
+    {
+        "name": "Publicação de resultados",
+        "description": (
+            "Publicação pública dos vencedores, prêmios e finalistas, com prévia e retrato "
+            "imutável (BE-S7-03)"
+        ),
+    },
+    {
         "name": "Nota final",
         "description": (
             "Pesos por comitê, composição da nota final e ranking por trilha (RF50, RF51)"
         ),
     },
     {
+        "name": "Exportação CSV",
+        "description": (
+            "Arquivos CSV de inscritos, avaliações e resultados, com filtros e registro de "
+            "cada exportação (RF63)"
+        ),
+    },
+    {
         "name": "E-mails",
         "description": "Fila de e-mails transacionais e reenvio dos que falharam (RNF28)",
+    },
+    {
+        "name": "Painel administrativo",
+        "description": (
+            "Indicadores da edição e listas filtráveis de equipes, propostas e avaliações "
+            "(RF58, RF59)"
+        ),
+    },
+    {
+        "name": "Auditoria",
+        "description": "Trilha imutável dos fluxos críticos: quem fez o quê, e quando (RNF18)",
     },
     {
         "name": "Lembretes de prazo",

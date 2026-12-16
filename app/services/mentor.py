@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import CAMPOS_DO_MENTOR, AcaoAuditoria, ReferenciaAuditoria
 from app.const.config import settings
 from app.const.enums import PapelUsuario, SituacaoConta, TipoEmail
 from app.controllers import mentor as controller
@@ -22,6 +23,7 @@ from app.schemas.mentor import (
     MentorUpdate,
 )
 from app.security.senha import gerar_hash
+from app.services import auditoria
 from app.services.email import enfileirar, link_front
 from app.services.termo import termos_vigentes_do_hackathon, validar_termos_aceitos
 
@@ -82,12 +84,23 @@ async def cadastrar(db: AsyncSession, quem_cadastra: Usuario, dados: MentorCreat
         ),
     )
     await convidar(db, mentor, dados.hackathon_id)
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria.MENTOR_CADASTRADO,
+        ator=quem_cadastra,
+        referencia=ReferenciaAuditoria.MENTOR,
+        referencia_id=mentor.id,
+        organizacao_id=mentor.organizacao_id,
+        hackathon_id=dados.hackathon_id,
+        depois=auditoria.retrato(mentor, CAMPOS_DO_MENTOR),
+    )
     await db.commit()
     return mentor
 
 
-async def editar(db: AsyncSession, mentor_id: UUID, dados: MentorUpdate) -> Usuario:
+async def editar(db: AsyncSession, mentor_id: UUID, dados: MentorUpdate, ator: Usuario) -> Usuario:
     mentor = await consultar(db, mentor_id, bloquear=True)
+    antes = mentor.model_dump()
     valores = dados.model_dump(exclude_unset=True, exclude={"hackathon_id"})
     if dados.max_equipes is not None:
         from app.controllers.atribuicao_mentor import contar_vigentes
@@ -121,6 +134,24 @@ async def editar(db: AsyncSession, mentor_id: UUID, dados: MentorUpdate) -> Usua
     await criar_usuario(db, mentor)
     if mudou_email:
         await convidar(db, mentor, dados.hackathon_id)
+    # Nome e e-mail são dados pessoais: a trilha diz que mudaram, sem guardar os valores.
+    alterados = sorted(
+        campo
+        for campo in {*CAMPOS_DO_MENTOR, "nome", "email"}
+        if antes[campo] != getattr(mentor, campo)
+    )
+    if alterados:
+        visiveis = [campo for campo in alterados if campo in CAMPOS_DO_MENTOR]
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.MENTOR_ALTERADO,
+            ator=ator,
+            referencia=ReferenciaAuditoria.MENTOR,
+            referencia_id=mentor.id,
+            organizacao_id=mentor.organizacao_id,
+            antes={campo: antes[campo] for campo in visiveis},
+            depois={**auditoria.retrato(mentor, visiveis), "campos_alterados": alterados},
+        )
     await db.commit()
     return mentor
 
@@ -172,6 +203,16 @@ async def ativar_por_convite(db: AsyncSession, dados: MentorAtivacao) -> Usuario
     mentor.situacao_conta = SituacaoConta.ATIVA
     convite.utilizado_em = agora
     db.add_all([mentor, convite])
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria.MENTOR_ATIVADO,
+        ator=mentor,
+        referencia=ReferenciaAuditoria.MENTOR,
+        referencia_id=mentor.id,
+        organizacao_id=mentor.organizacao_id,
+        hackathon_id=convite.hackathon_id,
+        depois={"ativo": True},
+    )
     await db.commit()
     return mentor
 
@@ -202,8 +243,20 @@ async def validar_elegibilidade(
     return mentor
 
 
-async def reativar(db: AsyncSession, mentor_id: UUID, hackathon_id: UUID) -> Usuario:
+async def reativar(db: AsyncSession, mentor_id: UUID, hackathon_id: UUID, ator: Usuario) -> Usuario:
     mentor = await validar_elegibilidade(db, mentor_id, hackathon_id, exigir_ativo=False)
+    if not mentor.ativo:
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.MENTOR_REATIVADO,
+            ator=ator,
+            referencia=ReferenciaAuditoria.MENTOR,
+            referencia_id=mentor.id,
+            organizacao_id=mentor.organizacao_id,
+            hackathon_id=hackathon_id,
+            antes={"ativo": False},
+            depois={"ativo": True},
+        )
     mentor.ativo = True
     mentor.atualizado_em = agora_utc()
     db.add(mentor)
@@ -211,8 +264,19 @@ async def reativar(db: AsyncSession, mentor_id: UUID, hackathon_id: UUID) -> Usu
     return mentor
 
 
-async def desativar(db: AsyncSession, mentor_id: UUID) -> Usuario:
+async def desativar(db: AsyncSession, mentor_id: UUID, ator: Usuario) -> Usuario:
     mentor = await consultar(db, mentor_id, bloquear=True)
+    if mentor.ativo:
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.MENTOR_DESATIVADO,
+            ator=ator,
+            referencia=ReferenciaAuditoria.MENTOR,
+            referencia_id=mentor.id,
+            organizacao_id=mentor.organizacao_id,
+            antes={"ativo": True},
+            depois={"ativo": False},
+        )
     mentor.ativo = False
     mentor.atualizado_em = agora_utc()
     await controller.invalidar_convites(db, mentor.id, agora_utc())

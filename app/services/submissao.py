@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import (
     FuncaoMembro,
     PapelUsuario,
@@ -61,6 +62,7 @@ from app.schemas.submissao import (
     SubmissaoUpdate,
     VersaoPropostaResponse,
 )
+from app.services import auditoria
 from app.services.email_eventos import avisar_protocolo_proposta
 from app.services.equipe import consultar
 from app.services.notificacao_eventos import notificar_protocolo_proposta
@@ -185,9 +187,14 @@ async def _travar_edicao(db: AsyncSession, equipe_id: UUID) -> Hackathon:
 
 
 async def _registrar_envio(
-    db: AsyncSession, usuario: Usuario, equipe: Equipe, proposta: Submissao
+    db: AsyncSession,
+    usuario: Usuario,
+    equipe: Equipe,
+    proposta: Submissao,
+    campos_alterados: list[str] | None = None,
 ) -> tuple[Protocolo, int]:
-    """Emite o protocolo e grava a versão imutável com o conteúdo enviado (BE-S5-09)."""
+    """Emite o protocolo e grava a versão imutável com o conteúdo enviado (BE-S5-09).
+    `campos_alterados` vem no reenvio; o conteúdo em si fica só na versão."""
     protocolo = await criar_protocolo(
         db,
         Protocolo(
@@ -214,6 +221,22 @@ async def _registrar_envio(
             enviada_por=usuario.id,
             enviada_em=proposta.enviado_em,
         ),
+    )
+    reenvio = campos_alterados is not None
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria.PROPOSTA_REENVIADA if reenvio else AcaoAuditoria.PROPOSTA_ENVIADA,
+        ator=usuario,
+        referencia=ReferenciaAuditoria.PROPOSTA,
+        referencia_id=proposta.id,
+        hackathon_id=equipe.hackathon_id,
+        antes={"versao": numero - 1} if reenvio else None,
+        depois={
+            "equipe_id": equipe.id,
+            "versao": numero,
+            "protocolo": protocolo.numero,
+            **({"campos_alterados": campos_alterados} if reenvio else {}),
+        },
     )
     await avisar_protocolo_proposta(db, equipe, proposta, protocolo)
     await notificar_protocolo_proposta(db, equipe, proposta, protocolo)
@@ -287,7 +310,9 @@ async def reenviar(
             reenvio_bloqueado("a proposta já tem avaliação registrada.")
         await _validar_tema(db, equipe, dados.tema_id)
 
-        for campo, valor in dados.model_dump().items():
+        novos = dados.model_dump()
+        alterados = sorted(c for c, valor in novos.items() if getattr(proposta, c) != valor)
+        for campo, valor in novos.items():
             setattr(proposta, campo, valor)
         pendentes = campos_obrigatorios_pendentes(proposta)
         if pendentes:
@@ -295,7 +320,7 @@ async def reenviar(
         proposta.enviado_em = agora
         proposta.atualizado_em = agora
         await salvar_envio(db, proposta)
-        protocolo, numero = await _registrar_envio(db, usuario, equipe, proposta)
+        protocolo, numero = await _registrar_envio(db, usuario, equipe, proposta, alterados)
         resposta = _resposta_enviada(proposta, protocolo, numero)
         await db.commit()
     except IntegrityError as error:

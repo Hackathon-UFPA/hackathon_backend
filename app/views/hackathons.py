@@ -72,9 +72,9 @@ async def editar_hackathon(
     hackathon_id: UUID,
     dados: HackathonUpdate,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(gerencia_o_hackathon),
+    ator: Usuario = Depends(gerencia_o_hackathon),
 ):
-    return await service.editar(db, hackathon_id, dados)
+    return await service.editar(db, hackathon_id, dados, ator)
 
 
 @router.delete(
@@ -100,9 +100,9 @@ async def editar_hackathon(
 async def excluir_hackathon(
     hackathon_id: UUID,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(gerencia_o_hackathon),
+    ator: Usuario = Depends(gerencia_o_hackathon),
 ):
-    await service.excluir(db, hackathon_id)
+    await service.excluir(db, hackathon_id, ator)
 
 
 @router.get(

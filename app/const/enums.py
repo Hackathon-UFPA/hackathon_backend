@@ -143,6 +143,19 @@ class FormatoApresentacaoFinalista(StrEnum):
     HIBRIDO = "HIBRIDO"
 
 
+class EstadoDecisaoPremiacao(StrEnum):
+    APROVADA = "APROVADA"
+
+
+class TipoEventoPremiacao(StrEnum):
+    PREMIO_CRIADO = "PREMIO_CRIADO"
+    PREMIO_ATUALIZADO = "PREMIO_ATUALIZADO"
+    PREMIO_REMOVIDO = "PREMIO_REMOVIDO"
+    PREMIO_ATRIBUIDO = "PREMIO_ATRIBUIDO"
+    ATRIBUICAO_REMOVIDA = "ATRIBUICAO_REMOVIDA"
+    PREMIACAO_APROVADA = "PREMIACAO_APROVADA"
+
+
 class TipoSolicitacaoDados(StrEnum):
     ACESSO = "ACESSO"
     EXCLUSAO = "EXCLUSAO"
@@ -156,6 +169,29 @@ class SituacaoSolicitacaoDados(StrEnum):
 class EventoSolicitacaoDados(StrEnum):
     CRIADA = "CRIADA"
     RESPONDIDA = "RESPONDIDA"
+
+
+class ConjuntoExportacao(StrEnum):
+    """Conjuntos de dados que o Organizador exporta em CSV (BE-S7-08, RF63)."""
+
+    INSCRITOS = "INSCRITOS"
+    AVALIACOES = "AVALIACOES"
+    RESULTADOS_CIENTIFICOS = "RESULTADOS_CIENTIFICOS"
+    RESULTADOS_FINAIS = "RESULTADOS_FINAIS"
+
+
+class FluxoAuditoria(StrEnum):
+    """Fluxos críticos acompanhados pela trilha de auditoria (BE-S7-10, RNF18)."""
+
+    EQUIPE = "EQUIPE"
+    PROPOSTA = "PROPOSTA"
+    AVALIACAO = "AVALIACAO"
+    RESULTADO = "RESULTADO"
+    FASE = "FASE"  # status, datas e cronograma da edição; a BE-S7-05 usa este fluxo
+    MENTORIA = "MENTORIA"
+    PREMIACAO = "PREMIACAO"
+    EXPORTACAO = "EXPORTACAO"
+    PAINEL = "PAINEL"
 
 
 class CanalNotificacao(StrEnum):

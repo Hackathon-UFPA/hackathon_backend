@@ -30,12 +30,17 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Resultado](docs/resultado.md): homologação do resultado e propostas aprovadas públicas
 - [Nota final](docs/nota-final.md): pesos por comitê, composição da nota e ranking por trilha (BE-S6-11)
 - [Resultado final](docs/resultado-final.md): homologação do resultado técnico definitivo, painel privado da equipe, lista pública e aviso na central (BE-S6-12)
+- [Premiação por trilha](docs/premiacoes.md): catálogo de prêmios, atribuição a finalistas, decisão do Organizador e auditoria (BE-S7-02)
+- [Publicação dos resultados](docs/publicacao-resultados.md): página pública com vencedores, prêmios, finalistas e cronograma, prévia e retrato imutável (BE-S7-03)
 - [Notificações e somente leitura](docs/notificacoes-e-somente-leitura.md): aviso do resultado às equipes e bloqueio de escrita das não aprovadas
 - [E-mails](docs/emails.md): fila de envio, provedor SMTP, templates em português e acompanhamento
+- [Exportação em CSV](docs/exportacao-csv.md): inscritos, avaliações e resultados em CSV seguro para planilhas, em fluxo contínuo e com registro de cada exportação (BE-S7-08)
 - [Mentores](docs/mentores.md): cadastro, convite seguro, ativação com perfil e termos, desativação (BE-S5-10)
 - [Central de notificações](docs/central-de-notificacoes.md): notificações in-app com leitura, contagem, idempotência e privacidade (BE-S5-04)
 - [Lembretes de prazo](docs/lembretes-de-prazo.md): agendador, janelas, deduplicação, fuso e execuções verificáveis (BE-S7-06)
 - [Atribuição de mentores](docs/atribuicao-mentores.md): equipes aprovadas, capacidade, histórico e notificações (BE-S5-11)
+- [Painel administrativo](docs/painel-administrativo.md): indicadores da edição e listas filtráveis de equipes, propostas e avaliações para o Organizador (BE-S7-04)
+- [Auditoria](docs/auditoria.md): trilha única e imutável dos fluxos críticos, consulta administrativa e como registrar em um fluxo novo (BE-S7-10)
 - [Banco de dados](docs/banco-de-dados.md): tabelas, enums e migrations
 - [Guia de desenvolvimento](docs/desenvolvimento.md): como criar rotas, comandos e CI/CD
 - [Documentação da suíte de testes](docs/analise-de-testes.md): inventário dos testes existentes e novos, resultados da execução e recomendações de qualidade
@@ -67,13 +72,18 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Homologação do resultado e aprovadas    | RF31, RF32, BE-S4-11 | Concluído |
 | Notificação do resultado e somente leitura | RF33, RF34, BE-S4-12 | Concluído (canal plataforma) |
 | E-mails transacionais (fila, worker e templates) | RNF28, RF60, BE-S5-05 | Concluído (ver [E-mails](docs/emails.md)) |
+| Exportação de inscritos, avaliações e resultados em CSV | RF63, RNF15 a RNF18, BE-S7-08 | Concluído, com avaliações agregadas e o e-mail dos inscritos pendentes de validação; cada exportação entra também na [auditoria](docs/auditoria.md) (ver [Exportação em CSV](docs/exportacao-csv.md)) |
 | Central de notificações in-app | RF19, RF22, RF28, RF33, RF38, RF53, RF60, RF61, BE-S5-04 | Concluído (produtores de chat e prazo: BE-S6-06 e BE-S7-06/07) |
 | Atribuição de mentores | RF38, RN16, RN24, RN33, BE-S5-11 | Concluído (publicado na central in-app) |
 | Feedbacks do mentor e histórico da mentoria | RF40, RF42, RN16, RN17, BE-S6-03 | Concluído, com lista de status e Q24 pendentes (ver [Feedbacks do mentor](docs/feedbacks-mentoria.md)) |
 | Chat privado equipe–mentor | RF43, RF38, RF60, RN16, BE-S6-05 | Concluído, com Q30, acesso do gestor, tamanho e ritmo pendentes do grupo (ver [Chat da mentoria](docs/chat-mentoria.md)) |
 | Ranking por trilha e composição da nota final | RF50, RF51, RN20, RN26, BE-S6-11 | Cálculo e API disponíveis. Ranking e divulgação dependem da BE-S6-10 e dos alinhamentos Q07 e Q23 (ver [Nota final](docs/nota-final.md)) |
 | Homologação e divulgação do resultado final | RF52, RF53, RN14, RN20, RN22, RN26, BE-S6-12 | Concluído na central in-app; posição divulgada só com autorização do Organizador e e-mail fora do escopo (ver [Resultado final](docs/resultado-final.md)) |
+| Premiação por trilha | RF55, RN21, Q15, BE-S7-02 | Concluído para o Organizador, divulgação pela BE-S7-03; regras de Q15 provisórias até a validação do Squad 1 (ver [Premiação](docs/premiacoes.md)) |
+| Publicação dos vencedores e resultados finais | RF56, RF10, RF14, RN21, RN22, BE-S7-03 | Concluído; publicação única, sem link de apresentação online e sem aviso às equipes (ver [Publicação dos resultados](docs/publicacao-resultados.md)) |
 | Painel do mentor | RF41, RF39, RF42, RN16, BE-S6-04 | Concluído, com visibilidade restrita até a Q24 e sem sessões individuais, ainda não modeladas (ver [Painel do mentor](docs/painel-mentor.md)) |
+| Painel administrativo de indicadores e filtros | RF58, RF59, RNF08, RNF15, RNF25, BE-S7-04 | Concluído, com cada consulta registrada na [auditoria](docs/auditoria.md) (ver [Painel administrativo](docs/painel-administrativo.md)) |
+| Auditoria imutável dos fluxos críticos | RNF18, RNF11, RNF12, RF31, RF52, RF59, BE-S7-10 | Concluído para os fluxos existentes; as transições de fase entram com a BE-S7-05, e a retenção e o conteúdo de antes/depois dependem de validação (ver [Auditoria](docs/auditoria.md)) |
 
 ### Notificação do resultado e somente leitura (BE-S4-12)
 

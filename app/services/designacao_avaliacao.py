@@ -3,7 +3,8 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.const.enums import StatusHackathon, StatusProposta
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
+from app.const.enums import FaseRubrica, StatusHackathon, StatusProposta
 from app.controllers.designacao_avaliacao import (
     adicionar_designacao,
     contar_carga_por_avaliador,
@@ -39,6 +40,7 @@ from app.schemas.designacao_avaliacao import (
     DistribuicaoResponse,
     PropostaDesignadaAdminResponse,
 )
+from app.services import auditoria
 from app.services.resultado import exigir_resultado_aberto
 
 # Depois destes status a avaliação já começou ou o evento acabou (RF29).
@@ -68,12 +70,23 @@ def _exigir_distribuicao_aberta(hackathon: Hackathon) -> int:
 
 
 async def configurar(
-    db: AsyncSession, hackathon_id: UUID, quantidade: int
+    db: AsyncSession, hackathon_id: UUID, quantidade: int, ator: Usuario
 ) -> ConfiguracaoAvaliacaoResponse:
     """Só define o N das próximas distribuições; designações existentes ficam como estão."""
     hackathon = await _hackathon_travado(db, hackathon_id)
+    antes = auditoria.retrato(hackathon, ("avaliadores_por_proposta",))
     hackathon.avaliadores_por_proposta = quantidade
     db.add(hackathon)
+    auditoria.registrar_alteracao(
+        db,
+        acao=AcaoAuditoria.EDICAO_ALTERADA,
+        ator=ator,
+        referencia=ReferenciaAuditoria.EDICAO,
+        referencia_id=hackathon.id,
+        hackathon_id=hackathon.id,
+        antes=antes,
+        depois={"avaliadores_por_proposta": quantidade},
+    )
     try:
         await db.commit()
     except IntegrityError as error:
@@ -136,6 +149,21 @@ async def distribuir(
 
         for designacao in novas:
             adicionar_designacao(db, designacao)
+        if novas:
+            auditoria.registrar(
+                db,
+                acao=AcaoAuditoria.AVALIADORES_DISTRIBUIDOS,
+                ator=organizador,
+                referencia=ReferenciaAuditoria.EDICAO,
+                referencia_id=hackathon.id,
+                hackathon_id=hackathon.id,
+                depois={
+                    "fase": FaseRubrica.PROPOSTA,
+                    "designacoes": [
+                        auditoria.retrato(d, ("submissao_id", "avaliador_id")) for d in novas
+                    ],
+                },
+            )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
@@ -193,6 +221,17 @@ async def redistribuir(
                         atribuido_por=organizador.id,
                     ),
                 )
+        if set(atuais) != set(avaliador_ids):
+            auditoria.registrar(
+                db,
+                acao=AcaoAuditoria.AVALIADORES_REDISTRIBUIDOS,
+                ator=organizador,
+                referencia=ReferenciaAuditoria.PROPOSTA,
+                referencia_id=proposta.id,
+                hackathon_id=hackathon.id,
+                antes={"avaliador_ids": list(atuais)},
+                depois={"fase": FaseRubrica.PROPOSTA, "avaliador_ids": avaliador_ids},
+            )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()

@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import CAMPOS_DA_EQUIPE, AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import (
     CategoriaEquipe,
     FuncaoMembro,
@@ -44,6 +45,7 @@ from app.schemas.equipe import (
     EquipesDoHackathonResponse,
     EquipeUpdate,
 )
+from app.services import auditoria
 from app.services.composicao import validar_composicao
 from app.services.convite import convidar
 from app.services.somente_leitura import exigir_equipe_editavel
@@ -136,6 +138,21 @@ async def criar(
         # Descarrega o vínculo do líder já aqui: a violação de unicidade (RN02) tem de aparecer
         # neste bloco, como 409, e não dentro da criação de um convite
         await db.flush()
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.EQUIPE_CRIADA,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe.id,
+            hackathon_id=hackathon.id,
+            depois={
+                **auditoria.retrato(equipe, CAMPOS_DA_EQUIPE),
+                "usuario_id": usuario_id,
+                "funcao": FuncaoMembro.LIDER,
+                "tipo_integrante": tipo_lider,
+                "convites_enviados": len(indicados),
+            },
+        )
         for indicado in indicados:
             await convidar(db, equipe, usuario, indicado.nome, indicado.email, indicado.tipo)
         await db.commit()
@@ -192,8 +209,19 @@ async def editar(
 
     try:
         if dados.model_fields_set:
+            antes = auditoria.retrato(equipe, CAMPOS_DA_EQUIPE)
             equipe.atualizado_em = datetime.now(UTC)
             await atualizar_equipe(db, equipe, dados)
+            auditoria.registrar_alteracao(
+                db,
+                acao=AcaoAuditoria.EQUIPE_ALTERADA,
+                ator=usuario,
+                referencia=ReferenciaAuditoria.EQUIPE,
+                referencia_id=equipe.id,
+                hackathon_id=equipe.hackathon_id,
+                antes=antes,
+                depois=auditoria.retrato(equipe, CAMPOS_DA_EQUIPE),
+            )
         await db.commit()
     except IntegrityError as error:
         await db.rollback()

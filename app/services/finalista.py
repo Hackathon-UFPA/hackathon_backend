@@ -8,6 +8,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import (
     FormatoApresentacaoFinalista,
     SituacaoResultadoFinal,
@@ -44,6 +45,7 @@ from app.schemas.finalista import (
     SelecaoFinalistasResponse,
     TrilhaFinalistasResponse,
 )
+from app.services import auditoria
 from app.services.equipe import consultar as consultar_equipe
 from app.validations.links import validar_link_https
 
@@ -207,7 +209,7 @@ async def selecionar_finalistas(
                     resultado_final_id=origem.id,
                     trilha_codigo=pedido.codigo,
                     posicao=origem.posicao,
-                    apresentacao_em=agenda.apresentacao_em.astimezone(UTC).replace(tzinfo=None),
+                    apresentacao_em=agenda.apresentacao_em.astimezone(UTC),
                     local_ou_link=agenda.local_ou_link,
                     formato=agenda.formato,
                 )
@@ -251,6 +253,24 @@ async def selecionar_finalistas(
                 )
         # Sem savepoint: a decisão e todos os avisos são confirmados ou revertidos juntos.
         selecao.total_notificacoes = await inserir_ignorando_repetidas(db, avisos)
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.FINALISTAS_SELECIONADOS,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.RESULTADO,
+            referencia_id=selecao.id,
+            hackathon_id=hackathon_id,
+            depois={
+                "finalistas": [
+                    {
+                        "submissao_id": origens[f.id].submissao_id,
+                        "trilha_codigo": f.trilha_codigo,
+                        "posicao": f.posicao,
+                    }
+                    for f in finalistas
+                ]
+            },
+        )
         await db.flush()
         await db.refresh(selecao)
         resposta = await _resposta(db, selecao)

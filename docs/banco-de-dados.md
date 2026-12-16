@@ -142,6 +142,8 @@ Definidos como `ENUM` nativo no Postgres (migration) e espelhados em [`app/const
 | `tipo_notificacao` | `CONVITE`, `ACEITE`, `INSCRICAO`, `PROPOSTA`, `RESULTADO`, `MENTOR`, `CHAT`, `PRAZO` |
 | `tipo_email` | `CONFIRMACAO_EMAIL`, `RECUPERACAO_SENHA`, `DEFINICAO_SENHA`, `CONVITE_EQUIPE`, `INSCRICAO_CONCLUIDA`, `EQUIPE_HOMOLOGADA`, `PROTOCOLO_PROPOSTA`, `RESULTADO_PROPOSTA` |
 | `status_email` | `PENDENTE`, `ENVIANDO`, `ENVIADO`, `FALHA` |
+| `estado_decisao_premiacao` | `APROVADA` |
+| `tipo_evento_premiacao` | `PREMIO_CRIADO`, `PREMIO_ATUALIZADO`, `PREMIO_REMOVIDO`, `PREMIO_ATRIBUIDO`, `ATRIBUICAO_REMOVIDA`, `PREMIACAO_APROVADA` |
 
 Colunas preenchidas pelo banco (datas de envio/aceite, número do protocolo) usam `server_default` no model (`AGORA_UTC` em `app/db/defaults.py`), para o ORM não mandar `NULL` no insert.
 
@@ -175,3 +177,28 @@ permanente. Gatilhos impedem edição, exclusão ou truncamento das versões e t
 fixada. A API usa a última versão aceita como vigente; o Comitê usa a fixada após início da
 avaliação. Envios usam as travas existentes da edição/equipe, e avaliações fixam a versão
 sob a trava exclusiva do hackathon. Metadados usam consultas com PDF adiado e `raiseload`.
+
+## Premiação por trilha — BE-S7-02
+
+Migration aditiva `V202612141000__premiacao_por_trilha.sql` (migrations anteriores intactas):
+
+- `premios`: catálogo por edição e trilha (`nome`, `descricao`, `valor`). Índice único em `(hackathon_id, trilha_codigo, lower(btrim(nome)))` impede duplicidade.
+- `atribuicoes_premio`: um vencedor por prêmio e um prêmio por finalista. Chaves compostas ligam o prêmio e o finalista à mesma trilha (`finalistas` ganhou `uq_finalistas_id_trilha`), e um gatilho confere que o finalista é da mesma edição do prêmio.
+- `decisoes_premiacao`: decisão única e imutável do Organizador por edição, com totais e hash da observação. Gatilhos em `premios` e `atribuicoes_premio` recusam qualquer mudança depois dela, exceto a exclusão em cascata da própria edição.
+- `eventos_premiacao`: auditoria append-only (gatilhos recusam `UPDATE` e, desde a BE-S7-10, `DELETE` direto), sem chave para o prêmio, para sobreviver à exclusão dele.
+- Enums novos: `estado_decisao_premiacao` (`APROVADA`) e `tipo_evento_premiacao`.
+
+## Publicação dos resultados — BE-S7-03
+
+Migration aditiva `V202612141400__publicacao_resultados.sql`:
+
+- `publicacoes_resultado`: retrato público único por edição (`conteudo` em JSONB, com `trilhas` obrigatoriamente lista), autor, data UTC, `posicoes_divulgadas` e totais. Chaves compostas ligam a publicação à homologação do resultado final, à seleção de finalistas e à decisão da premiação da mesma edição (`selecoes_finalistas` e `decisoes_premiacao` ganharam `UNIQUE (id, hackathon_id)`). Gatilho recusa `UPDATE`.
+
+## Auditoria dos fluxos críticos — BE-S7-10
+
+Migration aditiva `V202612151000__auditoria_fluxos_criticos.sql`:
+
+- `eventos_auditoria`: trilha única (`fluxo`, `acao`, autor e perfil, referência, `antes` e `depois` em JSONB, data UTC). Sem chaves estrangeiras, para sobreviver à exclusão da edição, da equipe ou da conta. `sequencia` dá a ordem de gravação, e um gatilho copia a organização da edição. Gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE`.
+- `eventos_premiacao`: passa a recusar a exclusão direta; a exclusão da própria edição continua levando o histórico junto.
+- Enum novo: `fluxo_auditoria`. A ação é texto, para um fluxo novo não exigir migration.
+- Detalhes em [Auditoria](auditoria.md).

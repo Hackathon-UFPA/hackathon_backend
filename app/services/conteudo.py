@@ -11,6 +11,7 @@ from uuid import UUID
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import CAMPOS_DA_FASE, AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import StatusHackathon, TipoTermo
 from app.controllers.conteudo import (
     get_item,
@@ -24,7 +25,7 @@ from app.controllers.hackathon import get_hackathon_para_atualizar
 from app.controllers.termo import get_termo_vigente
 from app.exceptions.conteudo import conflito_de_conteudo, conteudo_invalido, item_nao_encontrado
 from app.exceptions.convite import hackathon_nao_encontrado
-from app.models import Apoiador, FaqItem, FaseCronograma, Hackathon
+from app.models import Apoiador, FaqItem, FaseCronograma, Hackathon, Usuario
 from app.schemas.conteudo import (
     ApoiadorCreate,
     ApoiadoresPorCategoria,
@@ -40,6 +41,7 @@ from app.schemas.conteudo import (
     PaginaPublicaResponse,
     RegulamentoPublico,
 )
+from app.services import auditoria
 from app.validations.inscricao import como_utc, inscricoes_abertas
 
 # Datas do próprio edital que viram linhas do cronograma, sem duplicar o cadastro (RF13, RF59):
@@ -80,24 +82,34 @@ async def _salvar(db: AsyncSession, item):
     return item
 
 
-async def _editar(db: AsyncSession, modelo, nome: str, hackathon_id, item_id, valores, validar):
+async def _editar(
+    db: AsyncSession, modelo, nome: str, hackathon_id, item_id, valores, validar, auditar=None
+):
+    """`auditar(antes, item)` registra a mudança na mesma transação (BE-S7-10)."""
     await edicao(db, hackathon_id)
     item = await get_item(db, modelo, hackathon_id, item_id, bloquear=True)
     if item is None:
         item_nao_encontrado(nome)
+    antes = item.model_dump()
     for campo, valor in valores.items():
         setattr(item, campo, valor)
     item.atualizado_em = agora_utc()
     if validar is not None:
         validar(item)
+    if auditar is not None:
+        auditar(antes, item)
     return await _salvar(db, item)
 
 
-async def _excluir(db: AsyncSession, modelo, nome: str, hackathon_id, item_id) -> None:
+async def _excluir(
+    db: AsyncSession, modelo, nome: str, hackathon_id, item_id, auditar=None
+) -> None:
     await edicao(db, hackathon_id)
     item = await get_item(db, modelo, hackathon_id, item_id, bloquear=True)
     if item is None:
         item_nao_encontrado(nome)
+    if auditar is not None:
+        auditar(item)
     await remover_item(db, item)
     await db.commit()
 
@@ -226,20 +238,58 @@ def _validar_fase(fase: FaseCronograma) -> None:
         conteudo_invalido("fim não pode ser antes de inicio.")
 
 
-async def criar_fase(db: AsyncSession, hackathon_id: UUID, dados: FaseCreate) -> FaseCronograma:
+async def criar_fase(
+    db: AsyncSession, hackathon_id: UUID, dados: FaseCreate, ator: Usuario
+) -> FaseCronograma:
     await edicao(db, hackathon_id)
-    return await _salvar(db, FaseCronograma(hackathon_id=hackathon_id, **dados.model_dump()))
+    fase = FaseCronograma(hackathon_id=hackathon_id, **dados.model_dump())
+    auditoria.registrar(
+        db,
+        acao=AcaoAuditoria.FASE_CRIADA,
+        ator=ator,
+        referencia=ReferenciaAuditoria.FASE_CRONOGRAMA,
+        referencia_id=fase.id,
+        hackathon_id=hackathon_id,
+        depois=auditoria.retrato(fase, CAMPOS_DA_FASE),
+    )
+    return await _salvar(db, fase)
 
 
 async def editar_fase(
-    db: AsyncSession, hackathon_id: UUID, fase_id: UUID, dados: FaseUpdate
+    db: AsyncSession, hackathon_id: UUID, fase_id: UUID, dados: FaseUpdate, ator: Usuario
 ) -> FaseCronograma:
     valores = dados.model_dump(exclude_unset=True)
-    return await _editar(db, FaseCronograma, "Fase", hackathon_id, fase_id, valores, _validar_fase)
+
+    def auditar(antes: dict, fase: FaseCronograma) -> None:
+        auditoria.registrar_alteracao(
+            db,
+            acao=AcaoAuditoria.FASE_ALTERADA,
+            ator=ator,
+            referencia=ReferenciaAuditoria.FASE_CRONOGRAMA,
+            referencia_id=fase.id,
+            hackathon_id=hackathon_id,
+            antes={campo: antes[campo] for campo in CAMPOS_DA_FASE},
+            depois=auditoria.retrato(fase, CAMPOS_DA_FASE),
+        )
+
+    return await _editar(
+        db, FaseCronograma, "Fase", hackathon_id, fase_id, valores, _validar_fase, auditar
+    )
 
 
-async def excluir_fase(db: AsyncSession, hackathon_id: UUID, fase_id: UUID) -> None:
-    await _excluir(db, FaseCronograma, "Fase", hackathon_id, fase_id)
+async def excluir_fase(db: AsyncSession, hackathon_id: UUID, fase_id: UUID, ator: Usuario) -> None:
+    def auditar(fase: FaseCronograma) -> None:
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.FASE_EXCLUIDA,
+            ator=ator,
+            referencia=ReferenciaAuditoria.FASE_CRONOGRAMA,
+            referencia_id=fase.id,
+            hackathon_id=hackathon_id,
+            antes=auditoria.retrato(fase, CAMPOS_DA_FASE),
+        )
+
+    await _excluir(db, FaseCronograma, "Fase", hackathon_id, fase_id, auditar)
 
 
 def _situacao(inicio: datetime, fim: datetime, agora: datetime) -> str:

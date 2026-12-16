@@ -13,6 +13,7 @@ from uuid import UUID
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import (
     FuncaoMembro,
     SituacaoEquipe,
@@ -28,6 +29,7 @@ from app.controllers.convite import listar_convites_da_equipe, listar_usuarios_c
 from app.controllers.membro_equipe import listar_membros_com_usuario
 from app.controllers.termo import listar_aceites_dos_usuarios, listar_termos_vigentes
 from app.models import AutodeclaracaoVinculo, Convite, Equipe, Hackathon, MembroEquipe, Usuario
+from app.services import auditoria
 from app.services.email_eventos import avisar_equipe_homologada
 from app.services.notificacao_eventos import notificar_equipe_homologada
 from app.validations.categoria_equipe import (
@@ -310,6 +312,7 @@ async def reavaliar_homologacao(
     if equipe.situacao not in (SituacaoEquipe.AGUARDANDO_HOMOLOGACAO, SituacaoEquipe.HOMOLOGADA):
         return equipe.situacao
 
+    antes = equipe.situacao
     homologavel = (await avaliar(db, equipe, hackathon)).homologavel
     agora = datetime.now(UTC)
     if homologavel and equipe.situacao == SituacaoEquipe.AGUARDANDO_HOMOLOGACAO:
@@ -323,6 +326,20 @@ async def reavaliar_homologacao(
 
     equipe.atualizado_em = agora
     db.add(equipe)
+    auditoria.registrar(
+        db,
+        acao=(
+            AcaoAuditoria.EQUIPE_HOMOLOGADA
+            if equipe.situacao == SituacaoEquipe.HOMOLOGADA
+            else AcaoAuditoria.HOMOLOGACAO_REVERTIDA
+        ),
+        ator=None,  # decisão automática: ninguém homologa uma equipe à mão
+        referencia=ReferenciaAuditoria.EQUIPE,
+        referencia_id=equipe.id,
+        hackathon_id=equipe.hackathon_id,
+        antes={"situacao": antes},
+        depois={"situacao": equipe.situacao},
+    )
     await db.flush()
     if equipe.situacao == SituacaoEquipe.HOMOLOGADA:
         await avisar_equipe_homologada(db, equipe)

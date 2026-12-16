@@ -94,7 +94,7 @@ async def editar(
     Reduzir max_equipes abaixo dos vínculos vigentes, em qualquer edição, retorna 409.
     """
     await garantir_hackathon_da_organizacao(db, quem, dados.hackathon_id)
-    return await service.editar(db, mentor_id, dados)
+    return await service.editar(db, mentor_id, dados, quem)
 
 
 @router.post("/{mentor_id}/convite", response_model=MentorResponse, responses=ERROS_MENTOR)
@@ -138,17 +138,17 @@ async def reativar(
 ):
     """Reativa somente quem já concluiu a RN33 e aceitou os termos vigentes da edição."""
     await garantir_hackathon_da_organizacao(db, quem, dados.hackathon_id)
-    return await service.reativar(db, mentor_id, dados.hackathon_id)
+    return await service.reativar(db, mentor_id, dados.hackathon_id, quem)
 
 
 @router.post("/{mentor_id}/desativar", response_model=MentorResponse, responses=ERROS_MENTOR)
 async def desativar(
     mentor_id: UUID,
     db: AsyncSession = Depends(get_session),
-    _: Usuario = Depends(gestor_deste_mentor),
+    quem: Usuario = Depends(gestor_deste_mentor),
 ):
     """Preserva histórico, bloqueia acesso e novas atribuições; invalida convites abertos."""
-    return await service.desativar(db, mentor_id)
+    return await service.desativar(db, mentor_id, quem)
 
 
 @router_publico.post(

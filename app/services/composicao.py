@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.const.auditoria import CAMPOS_DO_MEMBRO, AcaoAuditoria, ReferenciaAuditoria
 from app.const.enums import (
     CategoriaEquipe,
     FuncaoMembro,
@@ -32,7 +33,7 @@ from app.exceptions.equipe import (
     consulta_apenas_por_integrante,
     reconvite_indisponivel,
 )
-from app.models import Equipe, Hackathon, Usuario
+from app.models import Equipe, Hackathon, MembroEquipe, Usuario
 from app.schemas.composicao import (
     ComposicaoResponse,
     ConfirmadoPeloIntegrante,
@@ -41,6 +42,7 @@ from app.schemas.composicao import (
 )
 from app.schemas.equipe import ComposicaoUpdate, IntegranteIndicado
 from app.schemas.inscricao import PendenciaResponse
+from app.services import auditoria
 from app.services.convite import (
     convidar,
     equipe_e_hackathon,
@@ -201,6 +203,14 @@ async def consultar(db: AsyncSession, usuario: Usuario, equipe_id: UUID) -> Comp
     return await montar(db, equipe, hackathon)
 
 
+def _composicao(equipe: Equipe, membros: list[MembroEquipe]) -> dict:
+    """Retrato para a auditoria: só ids e tipos, sem nome nem e-mail de ninguém."""
+    return {
+        "categoria": equipe.categoria,
+        "integrantes": [auditoria.retrato(m, CAMPOS_DO_MEMBRO) for m in membros],
+    }
+
+
 async def editar(
     db: AsyncSession, usuario: Usuario, equipe_id: UUID, dados: ComposicaoUpdate
 ) -> ComposicaoResponse:
@@ -248,6 +258,7 @@ async def editar(
     if bloqueados:
         reconvite_indisponivel(bloqueados)
 
+    antes = _composicao(equipe, [membro for membro, _ in pares])
     try:
         removidos = [par for email, par in atuais.items() if email not in desejados]
         for membro, pessoa, _ in removidos:
@@ -275,6 +286,21 @@ async def editar(
         equipe.atualizado_em = datetime.now(UTC)
         db.add(equipe)
         await db.flush()
+        saiu = {pessoa.id for _, pessoa, _ in removidos}
+        auditoria.registrar(
+            db,
+            acao=AcaoAuditoria.COMPOSICAO_ALTERADA,
+            ator=usuario,
+            referencia=ReferenciaAuditoria.EQUIPE,
+            referencia_id=equipe.id,
+            hackathon_id=equipe.hackathon_id,
+            antes=antes,
+            depois={
+                **_composicao(equipe, [m for m, pessoa in pares if pessoa.id not in saiu]),
+                "convites_enviados": len(novos),
+                "convites_cancelados": sum(e not in desejados for e in pendente_por_email),
+            },
+        )
         for indicado in novos:
             await convidar(db, equipe, lider_usuario, indicado.nome, indicado.email, indicado.tipo)
         await db.commit()
