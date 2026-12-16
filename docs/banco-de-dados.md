@@ -139,7 +139,7 @@ Definidos como `ENUM` nativo no Postgres (migration) e espelhados em [`app/const
 | `fase_rubrica` | `PROPOSTA` (padrão; avaliação científica), `PROJETO_FINAL` |
 | `canal_notificacao` | `PLATAFORMA`, `EMAIL` (reservado e sem uso: o e-mail é rastreado em `emails_outbox`) |
 | `status_envio_notificacao` | `PENDENTE`, `ENVIADO`, `FALHA` |
-| `tipo_notificacao` | `CONVITE`, `ACEITE`, `INSCRICAO`, `PROPOSTA`, `RESULTADO`, `MENTOR`, `CHAT`, `PRAZO` |
+| `tipo_notificacao` | `CONVITE`, `ACEITE`, `INSCRICAO`, `PROPOSTA`, `RESULTADO`, `MENTOR`, `CHAT`, `PRAZO`, `RESULTADO_FINAL`, `FINALISTA`, `COMUNICADO` |
 | `tipo_email` | `CONFIRMACAO_EMAIL`, `RECUPERACAO_SENHA`, `DEFINICAO_SENHA`, `CONVITE_EQUIPE`, `INSCRICAO_CONCLUIDA`, `EQUIPE_HOMOLOGADA`, `PROTOCOLO_PROPOSTA`, `RESULTADO_PROPOSTA` |
 | `status_email` | `PENDENTE`, `ENVIANDO`, `ENVIADO`, `FALHA` |
 | `estado_decisao_premiacao` | `APROVADA` |
@@ -200,5 +200,7 @@ Migration aditiva `V202612151000__auditoria_fluxos_criticos.sql`:
 
 - `eventos_auditoria`: trilha única (`fluxo`, `acao`, autor e perfil, referência, `antes` e `depois` em JSONB, data UTC). Sem chaves estrangeiras, para sobreviver à exclusão da edição, da equipe ou da conta. `sequencia` dá a ordem de gravação, e um gatilho copia a organização da edição. Gatilhos recusam `UPDATE`, `DELETE` e `TRUNCATE`.
 - `eventos_premiacao`: passa a recusar a exclusão direta; a exclusão da própria edição continua levando o histórico junto.
+BE-S7-07: `V202612152100__comunicados.sql` adiciona `COMUNICADO` a `tipo_notificacao`, `COMUNICACAO` a `fluxo_auditoria`, o enum `estado_comunicado` e as tabelas `comunicados` (imutável depois de publicada ou cancelada, nunca apagada) e `comunicado_destinatarios` (só inserção). Detalhes em [Comunicados](comunicados.md).
+
 - Enum novo: `fluxo_auditoria`. A ação é texto, para um fluxo novo não exigir migration.
 - Detalhes em [Auditoria](auditoria.md).

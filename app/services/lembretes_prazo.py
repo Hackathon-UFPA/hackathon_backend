@@ -27,6 +27,7 @@ from app.controllers.equipe import get_hackathon_by_id
 from app.exceptions.convite import hackathon_nao_encontrado
 from app.exceptions.lembretes import rodada_em_andamento
 from app.models import ExecucaoLembrete, Hackathon
+from app.services.comunicado import publicar_agendados
 from app.services.conteudo import agora_utc
 from app.services.notificacao import notificar
 from app.validations.inscricao import como_utc
@@ -189,6 +190,13 @@ async def executar_rodada(
     if origem not in ORIGENS:
         raise ValueError(f"Origem inválida: {origem}")
     agora = como_utc(agora)
+    # BE-S7-07: a mesma rodada publica os comunicados agendados cuja hora chegou. Cada um tem a
+    # própria transação e trava, e uma falha aqui nunca impede os lembretes.
+    try:
+        await publicar_agendados(db, agora, hackathon_id=hackathon_id)
+    except Exception:
+        await db.rollback()
+        logger.exception("Falha ao publicar comunicados agendados")
     if not await controller.adquirir_trava_da_rodada(db):
         await db.rollback()
         return None

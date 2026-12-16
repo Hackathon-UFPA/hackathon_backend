@@ -25,6 +25,7 @@ from .avaliacao import Avaliacao
 from .avaliacao_tecnica import AvaliacaoTecnica, NotaCriterioAvaliacaoTecnica
 from .chat_mentoria import LeituraChatMentoria, MensagemChatMentoria
 from .comprovante_vinculo import ComprovanteVinculo
+from .comunicado import Comunicado, ComunicadoDestinatario
 from .convite import Convite
 from .convite_mentor import ConviteMentor
 from .criterio_rubrica import CriterioRubrica
@@ -82,6 +83,8 @@ __all__ = [
     "ConflitoProjetoFinal",
     "EmailOutbox",
     "EntregaMentoria",
+    "Comunicado",
+    "ComunicadoDestinatario",
     "ExecucaoLembrete",
     "Equipe",
     "FaqItem",
