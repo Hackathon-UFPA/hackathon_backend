@@ -166,4 +166,8 @@ tags = [
         "name": "Auditoria",
         "description": "Trilha imutável dos fluxos críticos: quem fez o quê, e quando (RNF18)",
     },
+    {
+        "name": "Lembretes de prazo",
+        "description": "Rodadas do agendador de lembretes e disparo manual idempotente (BE-S7-06)",
+    },
 ]
