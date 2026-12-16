@@ -20,6 +20,7 @@ from app.views.emails import router as emails
 from app.views.equipe import router as equipes
 from app.views.equipe import router_publico as equipes_publico
 from app.views.exportacao import router as exportacao
+from app.views.fases import router as fases
 from app.views.feedback_mentoria import router as feedback_mentoria
 from app.views.finalistas import router_admin as finalistas_admin
 from app.views.finalistas import router_equipe as finalistas_equipe
@@ -76,6 +77,7 @@ router.include_router(mentores_publico)
 router.include_router(organizacoes)
 router.include_router(hackathons)
 router.include_router(hackathons_publico)
+router.include_router(fases)
 router.include_router(conteudo)
 router.include_router(conteudo_publico)
 router.include_router(regulamento)
