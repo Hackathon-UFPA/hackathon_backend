@@ -1,4 +1,4 @@
-from datetime import UTC
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +23,7 @@ from app.models import Hackathon, Usuario
 from app.schemas.hackathon import HackathonCreate, HackathonResponse, HackathonUpdate
 from app.security.organizacao import mesma_organizacao
 from app.services import auditoria
+from app.services.regras_de_fase import conferir_alteracao_direta
 from app.utils.generic_db_operations import atualizar_instancia
 from app.validations.inscricao import como_utc
 
@@ -56,7 +57,7 @@ PERIODOS = (
 )
 
 
-def _normalizar_datas(hackathon: Hackathon) -> None:
+def normalizar_datas(hackathon: Hackathon) -> None:
     """As colunas são `timestamp` em UTC: converte para UTC (data sem fuso já é UTC)."""
     for campo in CAMPOS_DE_DATA:
         valor = getattr(hackathon, campo)
@@ -64,7 +65,7 @@ def _normalizar_datas(hackathon: Hackathon) -> None:
             setattr(hackathon, campo, como_utc(valor).astimezone(UTC))
 
 
-def _validar(hackathon: Hackathon) -> None:
+def validar_edicao(hackathon: Hackathon) -> None:
     """Valida o estado final (no PATCH, campos enviados junto com os já gravados)."""
     if hackathon.min_integrantes > hackathon.max_integrantes:
         periodo_invalido("min_integrantes não pode ser maior que max_integrantes.")
@@ -100,8 +101,8 @@ async def _com_organizacao(db: AsyncSession, hackathon: Hackathon) -> HackathonR
 async def criar(db: AsyncSession, dados: HackathonCreate, criador: Usuario) -> HackathonResponse:
     """A edição pertence à organização de quem cria."""
     hackathon = Hackathon(**dados.model_dump(), organizacao_id=criador.organizacao_id)
-    _normalizar_datas(hackathon)
-    _validar(hackathon)
+    normalizar_datas(hackathon)
+    validar_edicao(hackathon)
     try:
         await salvar_hackathon(db, hackathon)
         auditoria.registrar(
@@ -147,14 +148,15 @@ async def editar(
         hackathon = await get_hackathon_para_atualizar(db, hackathon_id)
         if hackathon is None:
             hackathon_nao_encontrado()
+        await conferir_alteracao_direta(db, hackathon, dados, datetime.now(UTC))
         if "avaliadores_por_projeto_final" in dados.model_fields_set:
             await validar_alteracao_da_quantidade_tecnica(
                 db, hackathon, dados.avaliadores_por_projeto_final, dados.status
             )
         antes = auditoria.retrato(hackathon, CAMPOS_DA_EDICAO)
         await atualizar_instancia(hackathon, dados)
-        _normalizar_datas(hackathon)
-        _validar(hackathon)
+        normalizar_datas(hackathon)
+        validar_edicao(hackathon)
         await salvar_hackathon(db, hackathon)
         auditoria.registrar_alteracao(
             db,

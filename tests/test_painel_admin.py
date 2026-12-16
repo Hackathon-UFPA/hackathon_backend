@@ -1038,10 +1038,15 @@ def test_painel_responde_rapido_com_volume(client, edicao, sql):
         ("/avaliacoes", {"situacao": "PENDENTE", "limite": 100}),
         ("/avaliacoes", {"fase": "PROPOSTA", "limite": 100, "deslocamento": 2000}),
     ):
-        inicio = time.perf_counter()
-        resposta = consultar(client, edicao, caminho, **params)
-        tempos[f"{caminho or '/'} {params}"] = round(time.perf_counter() - inicio, 3)
-        assert resposta.status_code == 200, resposta.text
+        # O menor de três tempos: um pico passageiro da máquina não pode reprovar o teste, mas uma
+        # consulta sem índice ou com N+1 é lenta em todas as tentativas
+        medidas = []
+        for _ in range(3):
+            inicio = time.perf_counter()
+            resposta = consultar(client, edicao, caminho, **params)
+            medidas.append(time.perf_counter() - inicio)
+            assert resposta.status_code == 200, resposta.text
+        tempos[f"{caminho or '/'} {params}"] = round(min(medidas), 3)
 
     print("\nTempos (s):", json.dumps(tempos, indent=1, ensure_ascii=False))
     # Limite folgado só para pegar regressões grosseiras (consulta sem índice, N+1)

@@ -45,7 +45,7 @@ Base: `/admin/hackathons/{id}/faq`. `POST`, `GET` (filtro `publicado`), `PATCH /
 - `GET /admin/hackathons/{id}/cronograma` mostra tudo em ordem cronológica: as **datas do próprio edital** (`origem = EDITAL`, sem `id`) e as **fases cadastradas** (`origem = PERSONALIZADA`), publicadas ou não. As do edital são lidas de `hackathon` (inscrições, homologação, envio de propostas e evento), então mudar as datas em `PATCH /admin/hackathons/{id}` muda o cronograma, sem cadastro duplicado.
 - Cada linha traz `situacao` (`NAO_INICIADA`, `EM_ANDAMENTO`, `ENCERRADA`) e `atual` (verdadeiro na fase em andamento, para destacar). Isso atende à **consulta** da situação de cada fase (RF59).
 - `POST /cronograma`, `PATCH /cronograma/{fase_id}` e `DELETE /cronograma/{fase_id}` gerenciam as fases extras (`nome`, `descricao`, `inicio`, `fim`, `publicado`).
-- **Fora do escopo:** abrir, encerrar e reabrir fases do edital, o bloqueio de operações incompatíveis com a fase vigente e o registro de responsável e data de cada mudança são da **BE-S7-05**.
+- **Abrir, encerrar e reabrir fases** do edital, o bloqueio de operações incompatíveis com a fase vigente e o registro de responsável e data de cada mudança são da BE-S7-05: veja [Fases do edital](fases-do-edital.md).
 
 ## Regulamento com versões (RF11, RN05)
 

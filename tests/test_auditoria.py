@@ -492,23 +492,20 @@ def test_mudancas_do_premio_com_antes_e_depois(client, publicacao, eventos):
 # --- Edição e fases ---
 
 
-def test_edicao_criada_alterada_com_status_e_excluida(client, hackathons, eventos):
+def test_edicao_criada_alterada_e_excluida(client, hackathons, eventos):
     edicao = hackathons.cadastrado(client)
     ok(hackathons.editar(client, edicao["id"], {"nome": "Novo nome"}))
     ok(hackathons.editar(client, edicao["id"], {"nome": "Novo nome"}))
-    ok(hackathons.editar(client, edicao["id"], {"status": "ATIVO"}, quem=hackathons.dev))
     ok(hackathons.excluir(client, edicao["id"]))
 
-    criada, alterada, status, excluida = eventos(edicao["id"])
+    criada, alterada, excluida = eventos(edicao["id"])
     h, organizador = edicao["id"], hackathons.organizador
     conferir(criada, "EDICAO_CRIADA", organizador, "EDICAO", h)
     assert criada["depois"]["inscricoes_inicio"] == "2099-11-01T00:00:00+00:00"
     conferir(alterada, "EDICAO_ALTERADA", organizador, "EDICAO", h)
     assert alterada["antes"] == {"nome": edicao["nome"]}
     assert alterada["depois"] == {"nome": "Novo nome"}
-    conferir(status, "STATUS_DA_EDICAO_ALTERADO", hackathons.dev, "EDICAO", h)
-    assert (status["antes"], status["depois"]) == ({"status": "INSCRICOES"}, {"status": "ATIVO"})
-    assert status["ator_papel"] == "DEV"
+    # O evento de mudança de status vem da rota de fases e é conferido em test_fases_edital.py
     # A edição não existe mais e a história dela continua inteira
     conferir(excluida, "EDICAO_EXCLUIDA", organizador, "EDICAO", h)
     assert hackathons.sql("SELECT 1 FROM hackathon WHERE id = :h", h=UUID(h)) == []

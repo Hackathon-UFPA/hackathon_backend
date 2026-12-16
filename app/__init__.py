@@ -49,6 +49,13 @@ tags = [
         "description": "Consulta, cadastro, edição e exclusão das edições do hackathon",
     },
     {
+        "name": "Fases do edital",
+        "description": (
+            "Situação das fases, mudança de status, reabertura das inscrições e prorrogação "
+            "de prazos, com histórico (RF59)"
+        ),
+    },
+    {
         "name": "Conteúdo institucional",
         "description": "Apoiadores, FAQ e cronograma da edição, para a organização (RF12 a RF14)",
     },
