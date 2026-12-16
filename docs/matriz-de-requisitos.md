@@ -2,6 +2,8 @@
 
 Cada requisito ligado ao que existe no backend: rotas, código, migrations, testes e PR. O que não bate com o requisito, ou depende de aprovação, está em [Divergências e decisões](divergencias-e-decisoes.md) (coluna "Ver").
 
+As decisões de escopo da BE-S7-13 (RF03, RF35, RF36, RF57 e Q09, Q17, Q20, Q21) estão em [Decisões de escopo](decisoes-de-escopo.md).
+
 Posição de 16/12/2026, com a `main` em `623d6cf` mais esta entrega.
 
 ## Resumo
@@ -213,11 +215,11 @@ O epic do ClickUp trata os RNFs como critérios transversais, e parte das metas 
 | Q14 | Formato e tamanho de arquivos | respondida | PDF de até 10 MB no relatório final | [D01](divergencias-e-decisoes.md#d01) |
 | Q15 | Finalistas, apresentação e prêmios | aberta | Quantidade por trilha definida pelo Organizador | [D27](divergencias-e-decisoes.md#d27) |
 | Q16 | Canais de aviso | respondida | E-mail e plataforma, conforme o evento | [D14](divergencias-e-decisoes.md#d14), [D29](divergencias-e-decisoes.md#d29) |
-| Q17 | Login com Google ou GitHub | aberta | Não implementado | [D03](divergencias-e-decisoes.md#d03) |
+| Q17 | Login com Google ou GitHub | aberta | Não implementado; RF03 adiado (BE-S7-13) | [D03](divergencias-e-decisoes.md#d03) |
 | Q18 | Idioma | respondida | Português do Brasil | — |
 | Q19 | Volume de participantes | aberta | Sem meta de carga | — |
-| Q20 | Continuidade dos projetos | respondida | Removida do escopo | [D16](divergencias-e-decisoes.md#d16) |
-| Q21 | Uso de IA na plataforma | respondida | Fora do MVP | — |
+| Q20 | Continuidade dos projetos | respondida | Removida do escopo; Fase 4 adiada (BE-S7-13) | [D16](divergencias-e-decisoes.md#d16) |
+| Q21 | Uso de IA na plataforma | respondida | Fora do MVP, excluída do escopo (BE-S7-13) | [decisões de escopo](decisoes-de-escopo.md) |
 | Q22 | — | sem registro | — | — |
 | Q23 | Fórmula da nota final | aberta | Média ponderada dos dois comitês, pesos por edição | [D23](divergencias-e-decisoes.md#d23) |
 | Q24 | O mentor vê outras equipes? | aberta | Não: só as que acompanha | [D18](divergencias-e-decisoes.md#d18) |

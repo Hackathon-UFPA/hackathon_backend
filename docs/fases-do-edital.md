@@ -118,7 +118,7 @@ estrangeira protege o histórico). O caminho para encerrá-la é `CANCELADO`.
 
 - **Regras de transição** acima, a validar com o Squad 1, inclusive quem pode reabrir e se a
   reabertura vale até a homologação das equipes ou do resultado científico.
-- **Fase 4 e treinamento** dependem da BE-S7-13 e não entram nesta entrega: não há fases novas.
+- **Fase 4 e treinamento:** a BE-S7-13 adiou a Fase 4 (RF57) e manteve o RF36 removido, então não há fases novas ([Decisões de escopo](decisoes-de-escopo.md)).
 - **Pré-condições de avanço** (por exemplo, só ir a `EM_AVALIACAO` com o prazo de propostas
   vencido, ou a `FINALIZADO` com o resultado final homologado) não foram criadas, porque nenhuma
   regra as definiu.
