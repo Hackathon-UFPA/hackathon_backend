@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import tags
 from app.const.config import settings
 from app.logging_config import setup_logging
+from app.openapi_exemplos import aplicar as aplicar_exemplos
 from app.utils.lifespan import lifespan
 from app.views import router
 
@@ -32,3 +33,14 @@ app.add_middleware(
 )
 
 app.include_router(router)
+
+
+def _openapi() -> dict:
+    """Gera o contrato uma vez e acrescenta os exemplos de corpo que faltam nos schemas."""
+    if app.openapi_schema is None:
+        app.openapi_schema = aplicar_exemplos(_gerar_openapi())
+    return app.openapi_schema
+
+
+_gerar_openapi = app.openapi
+app.openapi = _openapi  # type: ignore[method-assign]
