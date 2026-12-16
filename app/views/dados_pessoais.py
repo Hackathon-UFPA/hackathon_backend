@@ -39,6 +39,8 @@ ORGANIZADOR = gestor_do_hackathon(PapelUsuario.ORGANIZADOR)
 async def meus_dados_pessoais(
     db: AsyncSession = Depends(get_session), usuario: Usuario = Depends(usuario_atual)
 ):
+    """Devolve os dados que a plataforma guarda da própria conta, com vínculos e aceites de termos.
+    Não recebe identificador: sempre é a conta autenticada."""
     return await servico.consultar_meus_dados_pessoais(db, usuario)
 
 
@@ -76,6 +78,7 @@ async def minhas_solicitacoes(
     db: AsyncSession = Depends(get_session),
     usuario: Usuario = Depends(usuario_atual),
 ):
+    """Lista as solicitações de acesso ou exclusão abertas pela própria conta, com paginação."""
     return await servico.listar_minhas_solicitacoes(db, usuario, limite, deslocamento)
 
 
@@ -90,6 +93,8 @@ async def minha_solicitacao(
     db: AsyncSession = Depends(get_session),
     usuario: Usuario = Depends(usuario_atual),
 ):
+    """Devolve uma solicitação aberta pela própria conta. 404 se ela não existe ou é de outra
+    pessoa."""
     return await servico.consultar_minha_solicitacao(db, usuario, solicitacao_id)
 
 
@@ -109,6 +114,8 @@ async def solicitacoes_da_edicao(
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(ORGANIZADOR),
 ):
+    """Lista as solicitações de titulares da edição, com filtro por situação e paginação. Acesso:
+    Organizador da edição."""
     return await servico.listar_solicitacoes_admin(db, hackathon_id, situacao, limite, deslocamento)
 
 
@@ -126,6 +133,7 @@ async def solicitacao_da_edicao(
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(ORGANIZADOR),
 ):
+    """Devolve uma solicitação de titular da edição. Acesso: Organizador da edição."""
     return await servico.consultar_solicitacao_admin(db, hackathon_id, solicitacao_id)
 
 

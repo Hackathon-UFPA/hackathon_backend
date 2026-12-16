@@ -201,6 +201,8 @@ async def desatribuir(
     db: AsyncSession = Depends(get_session),
     organizador: Usuario = Depends(ORGANIZADOR),
 ):
+    """Desfaz o vínculo entre o prêmio e o finalista. Só é possível antes de a premiação ser
+    aprovada. Acesso: Organizador da edição."""
     await remover_atribuicao(db, organizador, hackathon_id, premio_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

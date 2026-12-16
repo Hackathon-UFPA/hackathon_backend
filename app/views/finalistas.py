@@ -38,6 +38,8 @@ async def finalistas(
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(ORGANIZADOR),
 ):
+    """Devolve a seleção de finalistas da edição, por trilha, com a posição no ranking e a agenda
+    de apresentação. Acesso: gestores da edição."""
     return await consultar_finalistas(db, hackathon_id)
 
 
@@ -86,4 +88,6 @@ async def finalista_da_equipe(
     db: AsyncSession = Depends(get_session),
     usuario: Usuario = Depends(usuario_ativo),
 ):
+    """Devolve a agenda de apresentação da equipe finalista (trilha, posição, data, formato e local
+    ou link). Acesso: integrantes da equipe; 404 se a equipe não é finalista."""
     return await consultar_finalista_da_equipe(db, usuario, equipe_id)

@@ -296,8 +296,14 @@ async def listar_versoes(
     return await service.listar_versoes(db, usuario, equipe_id, limite, deslocamento)
 
 
-@router.get(SubmissaoFinalEquipe + "/versoes/{versao_id}", response_model=SubmissaoFinalResponse)
+@router.get(
+    SubmissaoFinalEquipe + "/versoes/{versao_id}",
+    response_model=SubmissaoFinalResponse,
+    summary="Consultar uma versão da submissão final",
+)
 async def consultar_versao(equipe_id: UUID, versao_id: UUID, db: Db, usuario: UsuarioAtivo):
+    """Devolve uma versão específica da submissão final da equipe, incluindo as versões anteriores
+    à vigente. Acesso conforme o vínculo com a equipe."""
     return await service.consultar_versao(db, usuario, equipe_id, versao_id)
 
 
@@ -305,8 +311,11 @@ async def consultar_versao(equipe_id: UUID, versao_id: UUID, db: Db, usuario: Us
     SubmissaoFinalEquipe + "/versoes/{versao_id}/relatorio",
     response_class=Response,
     responses={200: {"content": RelatorioPDF}},
+    summary="Baixar o relatório PDF de uma versão",
 )
 async def baixar_relatorio_versao(equipe_id: UUID, versao_id: UUID, db: Db, usuario: UsuarioAtivo):
+    """Baixa o relatório em PDF de uma versão da submissão final. A resposta é o arquivo
+    (`application/pdf`), não JSON."""
     return resposta_relatorio_pdf(
         await service.baixar_relatorio_versao(db, usuario, equipe_id, versao_id)
     )

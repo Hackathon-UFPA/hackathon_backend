@@ -177,4 +177,32 @@ tags = [
             "publicação e histórico (BE-S7-07, RF62)"
         ),
     },
+    {
+        "name": "Resultado final",
+        "description": "Homologação e consulta do resultado final da edição (RF52)",
+    },
+    {
+        "name": "Finalistas",
+        "description": "Seleção dos finalistas por trilha e agenda das apresentações (RF54)",
+    },
+    {
+        "name": "Dados pessoais",
+        "description": "Consulta dos próprios dados e solicitações de acesso ou exclusão (RNF17)",
+    },
+    {
+        "name": "Notificações",
+        "description": (
+            "Central de notificações da própria conta: listar e marcar como lidas (RF60, RF61)"
+        ),
+    },
+    {
+        "name": "Feedbacks da mentoria",
+        "description": (
+            "Feedbacks do mentor às equipes que acompanha e linha do tempo da mentoria (RF40, RF42)"
+        ),
+    },
+    {
+        "name": "Chat da mentoria",
+        "description": "Conversa de texto entre o mentor e a equipe, na plataforma (RF43)",
+    },
 ]

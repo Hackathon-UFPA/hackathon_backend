@@ -121,6 +121,8 @@ async def consultar_usuario(
     db: AsyncSession = Depends(get_session),
     quem_gerencia: Usuario = Depends(gestor_de_usuarios),
 ):
+    """Devolve os dados de uma conta. Acesso restrito aos perfis que gerenciam usuários, dentro da
+    própria organização."""
     return await servico.consultar(db, quem_gerencia, usuario_id)
 
 
