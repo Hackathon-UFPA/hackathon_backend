@@ -2,6 +2,8 @@
 
 # Contratos da API
 
+BE-S7-12: a revisão final do contrato, os smoke tests por perfil, os erros 4xx pactuados e os checklists de segurança e acessibilidade estão em [Contratos finais, QA e homologação](qa-contratos-finais.md).
+
 BE-S5-11: os contratos de atribuição/substituição/encerramento, consultas por equipe/mentor e conclusão do treinamento estão em [Atribuição de mentores](atribuicao-mentores.md) e na tag Swagger **Atribuições de mentores**. Não é permitido escolher `hackathon_id` ou autor no corpo da atribuição; a edição vem da equipe, e a substituição exige `atribuicao_atual_id` para controle de concorrência.
 
 BE-S5-12: as tags **Página pública** (`/publico/hackathons`, sem login), **Conteúdo institucional** (apoiadores, FAQ e cronograma), **Regulamento e termos (admin)**, **Treinamento (admin)** e **Treinamento** estão descritas em [Conteúdo institucional e treinamento](conteudo-institucional.md). Conteúdo novo nasce não publicado, links seguem a política `https` (RNF20) e `descricao` é um campo novo e opcional de `/admin/hackathons`, sem alterar o contrato existente.
@@ -97,6 +99,7 @@ Cada rota lista no Swagger os códigos que ela pode devolver.
 | Painel do mentor                | [painel-mentor.md](painel-mentor.md)                        |
 | Feedbacks do mentor e histórico | [feedbacks-mentoria.md](feedbacks-mentoria.md)              |
 | Chat privado equipe–mentor      | [chat-mentoria.md](chat-mentoria.md)                        |
+| Revisão final do contrato, QA e checklists | [qa-contratos-finais.md](qa-contratos-finais.md)     |
 
 ---
 

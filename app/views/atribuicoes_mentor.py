@@ -91,16 +91,24 @@ async def encerrar(
     return await service.encerrar(db, usuario, equipe_id, dados)
 
 
-@router.get(ADMIN_EQUIPE, response_model=AtribuicaoResponse)
+@router.get(
+    ADMIN_EQUIPE, response_model=AtribuicaoResponse, summary="Consultar o mentor vigente da equipe"
+)
 async def consultar_admin(
     equipe_id: UUID,
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(gestor_desta_equipe),
 ):
+    """Devolve a atribuição de mentor em vigor para a equipe. Acesso: gestor da edição da equipe.
+    404 se a equipe não tem mentor vigente."""
     return await service.consultar_admin(db, equipe_id)
 
 
-@router.get(ADMIN_EQUIPE + "/historico", response_model=list[AtribuicaoResponse])
+@router.get(
+    ADMIN_EQUIPE + "/historico",
+    response_model=list[AtribuicaoResponse],
+    summary="Histórico de mentores da equipe",
+)
 async def historico(
     equipe_id: UUID,
     limite: int = Query(default=50, ge=1, le=100),
@@ -108,10 +116,16 @@ async def historico(
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(gestor_desta_equipe),
 ):
+    """Lista, da mais recente para a mais antiga, todas as atribuições de mentor da equipe,
+    inclusive as encerradas e substituídas, com paginação (`limite`, `deslocamento`)."""
     return await service.historico(db, equipe_id, limite, deslocamento)
 
 
-@router.get("/admin/mentores/{mentor_id}/equipes", response_model=list[EquipeAcompanhadaResponse])
+@router.get(
+    "/admin/mentores/{mentor_id}/equipes",
+    response_model=list[EquipeAcompanhadaResponse],
+    summary="Equipes acompanhadas por um mentor",
+)
 async def equipes_do_mentor(
     mentor_id: UUID,
     hackathon_id: UUID | None = None,
@@ -121,6 +135,8 @@ async def equipes_do_mentor(
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(gestor_deste_mentor),
 ):
+    """Lista as equipes do mentor, com filtro por edição (`hackathon_id`) e por atribuições
+    vigentes (`apenas_vigentes`), com paginação."""
     return await service.equipes_do_mentor(
         db, mentor_id, hackathon_id, apenas_vigentes, limite, deslocamento
     )
@@ -155,12 +171,18 @@ async def mentor_da_equipe(
     return await service.mentor_da_equipe(db, usuario, equipe_id)
 
 
-@router.get("/admin/hackathons/{hackathon_id}/treinamento", response_model=TreinamentoResponse)
+@router.get(
+    "/admin/hackathons/{hackathon_id}/treinamento",
+    response_model=TreinamentoResponse,
+    summary="Situação do treinamento da edição",
+)
 async def treinamento(
     hackathon_id: UUID,
     db: AsyncSession = Depends(get_session),
     _: Usuario = Depends(gestor_deste_hackathon),
 ):
+    """Mostra a situação do marco de treinamento da edição, usada pela mentoria. Para as sessões e
+    os materiais divulgados às equipes, veja a tag Treinamento."""
     return await service.treinamento(db, hackathon_id)
 
 
