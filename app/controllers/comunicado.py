@@ -214,7 +214,7 @@ def consulta_do_segmento(hackathon_id: UUID, segmento: Segmento):
                 col(DesignacaoProjetoFinal.removida_em).is_(None),
             )
         )
-    alcancados = union(*vinculos).subquery()
+    alcancados = (vinculos[0] if len(vinculos) == 1 else union(*vinculos)).subquery()
     return (
         select(Usuario.id)
         .where(

@@ -165,7 +165,6 @@ async def atualizar(
 ) -> ComunicadoResponse:
     comunicado = await _obter(db, hackathon_id, comunicado_id, travar=True)
     if comunicado.estado != EstadoComunicado.RASCUNHO:
-        await db.rollback()
         erros.estado_invalido("editar", comunicado.estado)
     campos = dados.model_dump(exclude_unset=True, exclude_none=True)
     if dados.segmento is not None:
@@ -193,11 +192,9 @@ async def agendar(
     if comunicado.estado not in (EstadoComunicado.RASCUNHO, EstadoComunicado.AGENDADO) or (
         comunicado.destinatarios_fixados_em is not None
     ):
-        await db.rollback()
         erros.estado_invalido("agendar", comunicado.estado)
     quando = como_utc(dados.agendado_para)
     if quando <= agora_utc():
-        await db.rollback()
         erros.data_no_passado()
     await _validar_segmento(db, hackathon_id, _segmento_do_comunicado(comunicado))
     comunicado.estado = EstadoComunicado.AGENDADO
@@ -222,10 +219,8 @@ async def cancelar(
 ) -> ComunicadoResponse:
     comunicado = await _obter(db, hackathon_id, comunicado_id, travar=True)
     if comunicado.estado not in (EstadoComunicado.RASCUNHO, EstadoComunicado.AGENDADO):
-        await db.rollback()
         erros.estado_invalido("cancelar", comunicado.estado)
     if comunicado.destinatarios_fixados_em is not None:
-        await db.rollback()
         erros.cancelamento_apos_inicio()
     _cancelar(db, comunicado, ator, agora_utc())
     await db.commit()
