@@ -222,7 +222,7 @@ def test_papel_errado_403_em_todas_as_rotas(client, s, c, papel):
         ("post", rota(s.h, comunicado["id"], "cancelar")),
         ("get", rota(s.h, comunicado["id"], "destinatarios")),
     ):
-        resposta = getattr(client, metodo)(caminho, headers=quem, json={})
+        resposta = client.request(metodo.upper(), caminho, headers=quem, json={})
         assert resposta.status_code == 403, (metodo, caminho)
 
 
