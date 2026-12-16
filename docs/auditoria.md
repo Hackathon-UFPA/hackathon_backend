@@ -25,7 +25,7 @@ A resposta vem do mais recente para o mais antigo, com `total` antes da paginaç
 | `PROPOSTA` | Proposta enviada e reenviada, submissão final enviada (cada versão) |
 | `AVALIACAO` | Distribuição, redistribuição e substituição de avaliadores, conflito de interesse, avaliação enviada (científica e técnica) |
 | `RESULTADO` | Pesos, visibilidade da nota, resultado científico e final homologados, finalistas selecionados, resultados publicados |
-| `FASE` | Edição criada, alterada e excluída, status da edição, fases do cronograma, treinamento concluído |
+| `FASE` | Edição criada, alterada e excluída, status da edição, reabertura das inscrições, prorrogação de prazo, fases do cronograma, treinamento concluído |
 | `MENTORIA` | Conta do mentor (cadastro, alteração, ativação, reativação, desativação), atribuição, substituição e encerramento |
 | `PREMIACAO` | Prêmio criado, atualizado e removido, atribuição e remoção, premiação aprovada |
 | `EXPORTACAO` | Exportação em CSV iniciada; `referencia_id` é a linha de `exportacoes_csv`, que guarda o andamento |
@@ -63,7 +63,7 @@ auditoria.registrar_alteracao(
 
 `registrar` grava sempre; `registrar_alteracao` grava só os campos que mudaram. Ação nova: uma linha em `AcaoAuditoria` e o fluxo dela em `FLUXOS`, sem migration. Campo novo: em `CAMPOS_PERMITIDOS`, depois de conferir que não é dado pessoal nem secreto.
 
-**BE-S7-05 (abrir, encerrar e reabrir fases).** Ainda não existe. Hoje a trilha cobre a mudança de status da edição e as fases do cronograma. Quando as transições forem criadas, elas precisam chamar `registrar` como acima, com ações próprias no fluxo `FASE`. Se guardarem a justificativa da reabertura, ela fica no registro da transição, não na trilha.
+**BE-S7-05 (abrir, encerrar e reabrir fases).** Já grava na trilha, no fluxo `FASE`: `STATUS_DA_EDICAO_ALTERADO` (transição), `INSCRICOES_REABERTAS` e `FASE_PRORROGADA`, na mesma transação do histórico `mudancas_de_fase`. A justificativa fica nesse histórico, não na trilha. Veja [Fases do edital](fases-do-edital.md).
 
 ## Pendências (validar com o professor e o Squad 1)
 
