@@ -137,13 +137,14 @@ def test_edicao_altera_apenas_os_campos_enviados(client, hackathons):
     hackathon = hackathons.cadastrado(client)
 
     resposta = hackathons.editar(
-        client, hackathon["id"], {"nome": "Novo nome", "status": "ATIVO", "tema": None}
+        client, hackathon["id"], {"nome": "Novo nome", "local": "Belém", "tema": None}
     )
 
     assert resposta.status_code == 200, resposta.text
     corpo = resposta.json()
     assert corpo["nome"] == "Novo nome"
-    assert corpo["status"] == "ATIVO"
+    assert corpo["status"] == "INSCRICOES"  # o status só muda pela rota de fases (RF59)
+    assert corpo["local"] == "Belém"
     assert corpo["tema"] is None
     assert corpo["data_inicio"].startswith("2099-12-01T09:00:00")
 

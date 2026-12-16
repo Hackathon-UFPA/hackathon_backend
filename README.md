@@ -40,6 +40,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Lembretes de prazo](docs/lembretes-de-prazo.md): agendador, janelas, deduplicação, fuso e execuções verificáveis (BE-S7-06)
 - [Comunicados](docs/comunicados.md): comunicados do Organizador por perfil, etapa, tema ou equipe, com agendamento, destinatários fixados, histórico e privacidade (BE-S7-07)
 - [Atribuição de mentores](docs/atribuicao-mentores.md): equipes aprovadas, capacidade, histórico e notificações (BE-S5-11)
+- [Fases do edital](docs/fases-do-edital.md): situação das fases, fluxo de status, reabertura das inscrições, prorrogação de prazos e histórico (BE-S7-05)
 - [Painel administrativo](docs/painel-administrativo.md): indicadores da edição e listas filtráveis de equipes, propostas e avaliações para o Organizador (BE-S7-04)
 - [Auditoria](docs/auditoria.md): trilha única e imutável dos fluxos críticos, consulta administrativa e como registrar em um fluxo novo (BE-S7-10)
 - [Banco de dados](docs/banco-de-dados.md): tabelas, enums e migrations
@@ -55,7 +56,7 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Estrutura do projeto, Docker e CI       | —                  | Concluído |
 | Autenticação, perfis e cadastro de usuários | RF01, RF02, RF06 a RF08 | Concluído |
 | Perfil, recuperação de senha, confirmação de e-mail e gestão de contas | RF01, RF04, RF05, RF07 a RF09, RN24, BE-S5-07 | Concluído, exceto login social, que depende da Q17 (ver [Autenticação](docs/autenticacao.md)) |
-| Conteúdo institucional, regulamento, FAQ, cronograma e treinamento | RF10 a RF14, RF35, RF59, RN05, RNF20, BE-S5-12 | Concluído, exceto o aviso de mudança do treinamento (Q09) e a transição de fases (BE-S7-05); ver [Conteúdo institucional](docs/conteudo-institucional.md) |
+| Conteúdo institucional, regulamento, FAQ, cronograma e treinamento | RF10 a RF14, RF35, RF59, RN05, RNF20, BE-S5-12 | Concluído, exceto o aviso de mudança do treinamento (Q09); a transição de fases está em [Fases do edital](docs/fases-do-edital.md); ver [Conteúdo institucional](docs/conteudo-institucional.md) |
 | Organizações (multi-organização), vitrine pública e publicação de termos | — | Concluído |
 | Convites, aceite de participação e termos | RF18 a RF20      | Concluído |
 | Equipes e membros                       | RF18, RF24         | Concluído |
@@ -83,8 +84,9 @@ Com a API no ar, a documentação interativa das rotas fica em `http://localhost
 | Premiação por trilha | RF55, RN21, Q15, BE-S7-02 | Concluído para o Organizador, divulgação pela BE-S7-03; regras de Q15 provisórias até a validação do Squad 1 (ver [Premiação](docs/premiacoes.md)) |
 | Publicação dos vencedores e resultados finais | RF56, RF10, RF14, RN21, RN22, BE-S7-03 | Concluído; publicação única, sem link de apresentação online e sem aviso às equipes (ver [Publicação dos resultados](docs/publicacao-resultados.md)) |
 | Painel do mentor | RF41, RF39, RF42, RN16, BE-S6-04 | Concluído, com visibilidade restrita até a Q24 e sem sessões individuais, ainda não modeladas (ver [Painel do mentor](docs/painel-mentor.md)) |
+| Controle de fases do edital: transições, reabertura e prorrogações | RF59, RN07, RN09, RN14, RN15, RNF13, BE-S7-05 | Concluído com regras provisórias até a validação do Squad 1; muda o contrato do `PATCH` da edição (ver [Fases do edital](docs/fases-do-edital.md)) |
 | Painel administrativo de indicadores e filtros | RF58, RF59, RNF08, RNF15, RNF25, BE-S7-04 | Concluído, com cada consulta registrada na [auditoria](docs/auditoria.md) (ver [Painel administrativo](docs/painel-administrativo.md)) |
-| Auditoria imutável dos fluxos críticos | RNF18, RNF11, RNF12, RF31, RF52, RF59, BE-S7-10 | Concluído para os fluxos existentes; as transições de fase entram com a BE-S7-05, e a retenção e o conteúdo de antes/depois dependem de validação (ver [Auditoria](docs/auditoria.md)) |
+| Auditoria imutável dos fluxos críticos | RNF18, RNF11, RNF12, RF31, RF52, RF59, BE-S7-10 | Concluído para os fluxos existentes; as transições de fase entram pela BE-S7-05, e a retenção e o conteúdo de antes/depois dependem de validação (ver [Auditoria](docs/auditoria.md)) |
 
 ### Notificação do resultado e somente leitura (BE-S4-12)
 

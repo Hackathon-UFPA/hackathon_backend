@@ -171,6 +171,20 @@ class EventoSolicitacaoDados(StrEnum):
     RESPONDIDA = "RESPONDIDA"
 
 
+class FaseDoEdital(StrEnum):
+    """Fases com prazo próprio no edital, que o Organizador pode prorrogar (BE-S7-05, RF59)."""
+
+    INSCRICOES = "INSCRICOES"
+    HOMOLOGACAO = "HOMOLOGACAO"
+    PROPOSTAS = "PROPOSTAS"
+
+
+class TipoMudancaDeFase(StrEnum):
+    TRANSICAO = "TRANSICAO"  # muda o status da edição
+    REABERTURA = "REABERTURA"  # volta das inscrições encerradas para as abertas, com novo prazo
+    PRORROGACAO = "PRORROGACAO"  # adia o fim de uma fase, sem mudar o status
+
+
 class ConjuntoExportacao(StrEnum):
     """Conjuntos de dados que o Organizador exporta em CSV (BE-S7-08, RF63)."""
 
