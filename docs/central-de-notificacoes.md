@@ -31,6 +31,7 @@ Enum `tipo_notificacao` (Postgres, como `tipo_email`). Adicionar um tipo é uma 
 | `MENTOR` | Eventos de mentoria (RF38, RF39, RF40, RF53, RF65): ver [Eventos de mentoria](#eventos-de-mentoria) | Varia por evento | Varia por evento |
 | `CHAT` | Nova mensagem no [chat da mentoria](chat-mentoria.md), sem e-mail e sem o texto | Mentor vigente e integrantes, menos o autor | `chat_mentoria:{equipe_id}:{ultima_seq_lida}` (reabre se já lido) |
 | `PRAZO` | Lembrete de prazo para quem tem pendência ([BE-S7-06](lembretes-de-prazo.md)); `dados` só com ids e janela, **sem e-mail** | Integrantes (líder, na inscrição) | `prazo:{tipo_prazo}:{ref_id}:{prazo em epoch}:{janela}` |
+| `COMUNICADO` | Comunicado do Organizador ([BE-S7-07](comunicados.md)); `titulo` e `mensagem` são o título e o corpo (texto simples: **o frontend deve escapar**), `dados` traz só `comunicado_id` e `hackathon_id`, `referencia` = `COMUNICADO`. **Nunca gera e-mail** | Os destinatários fixados na publicação (só quem tem vínculo com a edição), sem ver uns aos outros | `comunicado:{comunicado_id}` |
 | `RESULTADO_FINAL` | Resultado final homologado ([BE-S6-12](resultado-final.md)); `dados` traz situação e trilha, sem nota nem parecer | Todos os integrantes de cada equipe com projeto no resultado final | `resultado_final:{homologacao_id}:{equipe_id}` |
 
 Convidado sem conta recebe só o e-mail. A notificação não é retroativa se a conta for criada depois.

@@ -30,8 +30,9 @@ A resposta vem do mais recente para o mais antigo, com `total` antes da paginaç
 | `PREMIACAO` | Prêmio criado, atualizado e removido, atribuição e remoção, premiação aprovada |
 | `EXPORTACAO` | Exportação em CSV iniciada; `referencia_id` é a linha de `exportacoes_csv`, que guarda o andamento |
 | `PAINEL` | Consulta ao painel administrativo (RF59), com a lista e os filtros usados |
+| `COMUNICACAO` | Comunicado criado (rascunho), agendado, publicado e cancelado, e consulta à lista de destinatários ([Comunicados](comunicados.md)). Sem título, corpo, destinatários nem e-mail |
 
-Rascunhos, convites enviados e recusados e pedidos recusados não geram evento. Repetir um pedido que não muda nada também não. `ator_id` nulo significa que a própria plataforma agiu, como na homologação automática da equipe.
+Rascunhos, convites enviados e recusados e pedidos recusados não geram evento (exceção: o rascunho de comunicado registra `COMUNICADO_CRIADO`, pela autoria). Repetir um pedido que não muda nada também não. `ator_id` nulo significa que a própria plataforma agiu, como na homologação automática da equipe.
 
 ## Garantias
 

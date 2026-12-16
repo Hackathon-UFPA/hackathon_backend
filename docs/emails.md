@@ -47,6 +47,8 @@ Os e-mails de confirmação e de recuperação trazem o token no **fragmento** d
 
 Mensagens de chat nunca geram e-mail (RN32): não existe tipo nem gatilho para elas.
 
+**Comunicados do Organizador (BE-S7-07) não geram e-mail.** São só in-app (tipo `COMUNICADO`), não existe `TipoEmail` nem template para eles, e o serviço não usa a fila. Um comunicado só aceita o canal `PLATAFORMA` (`EMAIL` responde 422). Se o e-mail for adotado, deve ser opt-in e só para eventos autorizados pela política de comunicação; a decisão está pendente com o grupo (veja [Comunicados](comunicados.md#decisões-pendentes-grupo)).
+
 **Lembretes de prazo (BE-S7-06) não geram e-mail.** São só in-app (tipo `PRAZO`), não existe `TipoEmail` para eles nem preferência de notificação por usuário. Se o e-mail de lembrete for adotado, deve ser opt-in; a decisão está pendente com o grupo (veja [Lembretes de prazo](lembretes-de-prazo.md#decisões-pendentes)).
 
 ## O que vai no e-mail
