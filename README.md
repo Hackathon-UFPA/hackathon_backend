@@ -37,6 +37,7 @@ API de uma plataforma multi-organização de hackathons, construída com **FastA
 - [Exportação em CSV](docs/exportacao-csv.md): inscritos, avaliações e resultados em CSV seguro para planilhas, em fluxo contínuo e com registro de cada exportação (BE-S7-08)
 - [Mentores](docs/mentores.md): cadastro, convite seguro, ativação com perfil e termos, desativação (BE-S5-10)
 - [Central de notificações](docs/central-de-notificacoes.md): notificações in-app com leitura, contagem, idempotência e privacidade (BE-S5-04)
+- [Lembretes de prazo](docs/lembretes-de-prazo.md): agendador, janelas, deduplicação, fuso e execuções verificáveis (BE-S7-06)
 - [Atribuição de mentores](docs/atribuicao-mentores.md): equipes aprovadas, capacidade, histórico e notificações (BE-S5-11)
 - [Painel administrativo](docs/painel-administrativo.md): indicadores da edição e listas filtráveis de equipes, propostas e avaliações para o Organizador (BE-S7-04)
 - [Auditoria](docs/auditoria.md): trilha única e imutável dos fluxos críticos, consulta administrativa e como registrar em um fluxo novo (BE-S7-10)

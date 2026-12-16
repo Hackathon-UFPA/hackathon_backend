@@ -27,6 +27,7 @@ from app.views.hackathons import router as hackathons
 from app.views.hackathons import router_publico as hackathons_publico
 from app.views.health import router as health
 from app.views.inscricao import router as inscricao
+from app.views.lembretes import router as lembretes
 from app.views.membro_equipe import router as membros_equipe
 from app.views.mentores import router as mentores
 from app.views.mentores import router_publico as mentores_publico
@@ -69,6 +70,7 @@ router.include_router(atribuicoes_mentor)
 router.include_router(mentoria)
 router.include_router(feedback_mentoria)
 router.include_router(chat_mentoria)
+router.include_router(lembretes)
 router.include_router(painel_mentor)
 router.include_router(usuarios)
 router.include_router(mentores)

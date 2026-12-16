@@ -30,7 +30,7 @@ Enum `tipo_notificacao` (Postgres, como `tipo_email`). Adicionar um tipo é uma 
 | `RESULTADO` | Resultado homologado (RF33) | Todos os integrantes de cada equipe com proposta | `resultado:{homologacao_id}:{equipe_id}` |
 | `MENTOR` | Eventos de mentoria (RF38, RF39, RF40, RF53, RF65): ver [Eventos de mentoria](#eventos-de-mentoria) | Varia por evento | Varia por evento |
 | `CHAT` | Nova mensagem no [chat da mentoria](chat-mentoria.md), sem e-mail e sem o texto | Mentor vigente e integrantes, menos o autor | `chat_mentoria:{equipe_id}:{ultima_seq_lida}` (reabre se já lido) |
-| `PRAZO` | **Sem produtor ainda** (BE-S7-06/07) | — | a definir no produtor |
+| `PRAZO` | Lembrete de prazo para quem tem pendência ([BE-S7-06](lembretes-de-prazo.md)); `dados` só com ids e janela, **sem e-mail** | Integrantes (líder, na inscrição) | `prazo:{tipo_prazo}:{ref_id}:{prazo em epoch}:{janela}` |
 | `RESULTADO_FINAL` | Resultado final homologado ([BE-S6-12](resultado-final.md)); `dados` traz situação e trilha, sem nota nem parecer | Todos os integrantes de cada equipe com projeto no resultado final | `resultado_final:{homologacao_id}:{equipe_id}` |
 
 Convidado sem conta recebe só o e-mail. A notificação não é retroativa se a conta for criada depois.
@@ -79,7 +79,7 @@ await notificar(
 - **Idempotente por `(usuario_id, chave)`**: `INSERT ... ON CONFLICT DO NOTHING` no banco, igual a `emails_outbox`. Repetir o fato, inclusive com transações simultâneas, não cria duplicata. Devolve quantos avisos novos criou.
 - **Não derruba a ação principal:** a gravação roda num savepoint. Se falhar, o erro vai para o log, nada é gravado, a transação de quem chamou segue válida e o retorno é `None`. Antes do savepoint o serviço faz `flush`, para que um erro das escritas do próprio fato (por exemplo, violação de unicidade) chegue a quem chamou e não seja engolido.
 - **Exceção, o resultado (RF33) e o resultado final (BE-S6-12):** são atômicos com a homologação. A linha da central é criada na mesma transação, sem savepoint, e se falhar a homologação inteira é desfeita. Os tipos `RESULTADO` e `RESULTADO_FINAL` não são aceitos por `notificar`.
-- **CHAT nunca gera e-mail:** `notificar` só grava na central e não usa o módulo de e-mail. Nenhum fluxo de e-mail existe para esse tipo (decisão de 05/11, RN32). O produtor de chat existe (BE-S6-05); o de prazo ainda não (BE-S7-06/07). Com `reabrir=True`, repetir a chave de um aviso já lido o reabre (usado só pelo chat).
+- **CHAT nunca gera e-mail:** `notificar` só grava na central e não usa o módulo de e-mail. Nenhum fluxo de e-mail existe para esse tipo (decisão de 05/11, RN32). Os produtores de chat (BE-S6-05) e de prazo ([BE-S7-06](lembretes-de-prazo.md), `lembretes_prazo.py`, que chama `notificar` por equipe) existem; comunicados segmentados são da BE-S7-07. Com `reabrir=True`, repetir a chave de um aviso já lido o reabre (usado só pelo chat).
 
 Os produtores atuais ficam em `app/services/notificacao_eventos.py`, ao lado de `email_eventos.py`, e usam as mesmas chaves.
 
@@ -104,7 +104,7 @@ Todos in-app. **O único com e-mail é a atribuição de mentor** (RF60, fila de
 | Prazo de marco alterado, adiado ou antecipado (RF65) | Integrantes das equipes elegíveis que **ainda não entregaram** o marco e mentores vigentes de **todas** as elegíveis | `MENTOR` | `marco_prazo:{marco_id}:{atualizado_em ISO}` | Não |
 | Mentor atribuído, substituído ou encerrado (RF38, RF53) | Integrantes, mentor e mentor anterior | `MENTOR` | `mentoria:{atribuicao_id}:{tipo}` | **Sim** (RF60) |
 
-Sem aviso, de propósito: marco criado e marco excluído (calendário em lote, sem impacto para a equipe), entrega de colega para o resto da equipe e qualquer lembrete ou comunicado de organização (BE-S7-06 e BE-S7-07). O chat não é canal de broadcast.
+Sem aviso, de propósito: marco criado e marco excluído (calendário em lote, sem impacto para a equipe), entrega de colega para o resto da equipe e comunicados de organização (BE-S7-07); lembretes de prazo têm o tipo `PRAZO` ([BE-S7-06](lembretes-de-prazo.md)). O chat não é canal de broadcast.
 
 - **Elegíveis** são as equipes homologadas com proposta aprovada, da edição do marco. Outra equipe, outra edição ou organização, equipe reprovada e mentor anterior não recebem.
 - **Prazo.** A chave usa `atualizado_em` do marco, que muda a cada edição: A→B→A gera três avisos. Só mudança de `data_limite` avisa (editar o título não).

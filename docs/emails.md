@@ -47,6 +47,8 @@ Os e-mails de confirmação e de recuperação trazem o token no **fragmento** d
 
 Mensagens de chat nunca geram e-mail (RN32): não existe tipo nem gatilho para elas.
 
+**Lembretes de prazo (BE-S7-06) não geram e-mail.** São só in-app (tipo `PRAZO`), não existe `TipoEmail` para eles nem preferência de notificação por usuário. Se o e-mail de lembrete for adotado, deve ser opt-in; a decisão está pendente com o grupo (veja [Lembretes de prazo](lembretes-de-prazo.md#decisões-pendentes)).
+
 ## O que vai no e-mail
 
 Só o **aviso e o link** para a plataforma (RNF28). Nunca vão parecer, nota, senha ou documento (RNF16, RNF17). O HTML escapa todos os valores recebidos. Datas aparecem no horário de Brasília (UTC-3), como pede a RNF13. O link usa `FRONTEND_URL`.
