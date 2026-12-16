@@ -84,6 +84,20 @@ def limpar_exportacoes(hackathon_id):
     )
 
 
+def limpar_mudancas_de_fase(hackathon_ids):
+    """O histórico de fases é imutável; a limpeza dos testes desliga o gatilho dentro da mesma
+    transação, restrita ao banco de testes."""
+    assert executar_sql("SELECT current_database() AS nome")[0]["nome"].endswith("_test")
+    _executar_transacao(
+        (
+            "ALTER TABLE mudancas_de_fase DISABLE TRIGGER tg_mudancas_de_fase_imutavel",
+            "DELETE FROM mudancas_de_fase WHERE hackathon_id = ANY(:hs)",
+            "ALTER TABLE mudancas_de_fase ENABLE TRIGGER tg_mudancas_de_fase_imutavel",
+        ),
+        {"hs": list(hackathon_ids)},
+    )
+
+
 @pytest.fixture
 def sql():
     return executar_sql
