@@ -247,7 +247,7 @@ async def responder_solicitacao(
             raise HTTPException(404, "Solicitação não encontrada nesta edição.")
         if solicitacao.situacao != SituacaoSolicitacaoDados.ABERTA:
             raise HTTPException(409, "A solicitação já foi respondida.")
-        agora = datetime.now(UTC).replace(tzinfo=None)
+        agora = datetime.now(UTC)
         solicitacao.situacao = SituacaoSolicitacaoDados.RESPONDIDA
         solicitacao.respondida_em = agora
         solicitacao.respondida_por = organizador.id
