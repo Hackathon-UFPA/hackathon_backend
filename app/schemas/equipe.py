@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.const.enums import CategoriaEquipe, SituacaoEquipe, TipoIntegrante
+from app.validations.texto import Nome
 
 # Teto de convidados por pedido: barra listas absurdas antes de qualquer consulta; o limite de
 # verdade é hackathon.max_integrantes (RN01, Q04).
@@ -17,7 +18,7 @@ class IntegranteIndicado(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    nome: str = Field(min_length=1, max_length=255, examples=["Maria Souza"])
+    nome: Nome = Field(examples=["Maria Souza"])
     email: EmailStr = Field(examples=["maria@example.com"])
     tipo_integrante: TipoIntegrante | None = Field(
         default=None,
@@ -30,7 +31,7 @@ class IntegranteIndicado(BaseModel):
 
 class EquipeBase(BaseModel):
     hackathon_id: UUID
-    nome: str | None = Field(default=None, max_length=255, examples=["Equipe Backend"])
+    nome: Nome | None = Field(default=None, examples=["Equipe Backend"])
 
 
 class EquipeCreate(EquipeBase):
@@ -58,7 +59,7 @@ class EquipeCreate(EquipeBase):
 class EquipeUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    nome: str | None = Field(default=None, max_length=255, examples=["Equipe Backend"])
+    nome: Nome | None = Field(default=None, examples=["Equipe Backend"])
 
 
 class ComposicaoUpdate(BaseModel):

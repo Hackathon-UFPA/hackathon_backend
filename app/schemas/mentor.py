@@ -8,6 +8,7 @@ from app.const.enums import StatusEmail
 from app.schemas.auth import SenhaNova
 from app.schemas.termo import TermoResponse
 from app.schemas.usuario import UsuarioResponse
+from app.validations.texto import Nome
 
 TextoMentor = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
 CapacidadeMentor = Annotated[int, Field(strict=True, gt=0, le=32767)]
@@ -16,8 +17,8 @@ CapacidadeMentor = Annotated[int, Field(strict=True, gt=0, le=32767)]
 class MentorPerfil(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    nome: TextoMentor
-    empresa_parceira: TextoMentor
+    nome: Nome
+    empresa_parceira: Nome
     area_atuacao: TextoMentor
 
 
@@ -30,9 +31,9 @@ class MentorCreate(MentorPerfil):
 class MentorUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    nome: TextoMentor | None = None
+    nome: Nome | None = None
     email: EmailStr | None = None
-    empresa_parceira: TextoMentor | None = None
+    empresa_parceira: Nome | None = None
     area_atuacao: TextoMentor | None = None
     max_equipes: CapacidadeMentor | None = None
     hackathon_id: UUID | None = Field(

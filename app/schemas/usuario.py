@@ -4,10 +4,11 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.const.enums import PapelUsuario, SituacaoConta
+from app.validations.texto import Nome
 
 
 class UsuarioCreate(BaseModel):
-    nome: str | None = Field(default=None, max_length=255, examples=["Joao Da Silva"])
+    nome: Nome | None = Field(default=None, examples=["Joao Da Silva"])
     email: EmailStr = Field(examples=["user@example.com"])
     papel: PapelUsuario = Field(examples=["PARTICIPANTE"])
     instituicao: str | None = Field(default=None, max_length=255, examples=["UFPA"])
@@ -20,7 +21,7 @@ class UsuarioCreate(BaseModel):
 
 
 class UsuarioUpdate(BaseModel):
-    nome: str | None = Field(default=None, max_length=255)
+    nome: Nome | None = None
     email: EmailStr | None = None
     papel: PapelUsuario | None = None
     instituicao: str | None = Field(default=None, max_length=255)
