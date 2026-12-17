@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 # Número de um ODS da ONU
 Ods = Annotated[int, Field(ge=1, le=17)]
 
-TextoObrigatorio = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+TextoObrigatorio = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
+]
 Titulo = Annotated[TextoObrigatorio, StringConstraints(max_length=255)]
 
 
@@ -16,7 +18,7 @@ class TemaCreate(BaseModel):
 
     titulo: Titulo = Field(examples=["Monitoramento do desmatamento"])
     descricao: TextoObrigatorio = Field(examples=["Soluções para acompanhar a perda de floresta"])
-    contexto: str | None = None
+    contexto: str | None = Field(default=None, max_length=5000)
     ods: list[Ods] = Field(min_length=1, examples=[[13, 15]])
     ativo: bool = True
 
@@ -33,7 +35,7 @@ class TemaUpdate(BaseModel):
     descricao: TextoObrigatorio | None = Field(
         default=None, examples=["Soluções para acompanhar a perda de floresta"]
     )
-    contexto: str | None = None
+    contexto: str | None = Field(default=None, max_length=5000)
     ods: list[Ods] | None = Field(default=None, min_length=1, examples=[[13, 15]])
     ativo: bool | None = Field(default=None, examples=[False])
 

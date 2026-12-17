@@ -18,7 +18,7 @@ class AvaliacaoRascunho(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     notas: list[NotaCriterio] = Field(default_factory=list)
-    parecer: str | None = None
+    parecer: str | None = Field(default=None, max_length=5000)
     recomendacao: RecomendacaoAvaliacao | None = None
 
     @model_validator(mode="after")

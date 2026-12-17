@@ -11,8 +11,8 @@ class TermoCreate(BaseModel):
     tipo: TipoTermo = Field(examples=["REGULAMENTO"])
     versao: str = Field(max_length=50, examples=["1.0"])
     titulo: str = Field(max_length=255, examples=["Regulamento do Hackathon 2026"])
-    conteudo: str | None = None
-    url: str | None = None
+    conteudo: str | None = Field(default=None, max_length=100000)
+    url: str | None = Field(default=None, max_length=2048)
     vigente: bool = False
 
     @model_validator(mode="after")
@@ -25,8 +25,8 @@ class TermoCreate(BaseModel):
 # A versão não muda: uma alteração no texto vira uma versão nova
 class TermoUpdate(BaseModel):
     titulo: str | None = Field(default=None, max_length=255)
-    conteudo: str | None = None
-    url: str | None = None
+    conteudo: str | None = Field(default=None, max_length=100000)
+    url: str | None = Field(default=None, max_length=2048)
     vigente: bool | None = None
 
 

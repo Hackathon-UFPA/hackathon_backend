@@ -10,13 +10,13 @@ class ArtefatoCreate(BaseModel):
     equipe_id: UUID
     nome: str = Field(max_length=255, examples=["Repositório do backend"])
     categoria: CategoriaArtefato = Field(examples=["REPOSITORIO_CODIGO"])
-    url: str = Field(examples=["https://github.com/org/repo"])
+    url: str = Field(max_length=2048, examples=["https://github.com/org/repo"])
 
 
 class ArtefatoUpdate(BaseModel):
     nome: str | None = Field(default=None, max_length=255)
     categoria: CategoriaArtefato | None = None
-    url: str | None = None
+    url: str | None = Field(default=None, max_length=2048)
 
 
 class ArtefatoResponse(ArtefatoCreate):

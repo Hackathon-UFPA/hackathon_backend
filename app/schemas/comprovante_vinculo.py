@@ -20,13 +20,17 @@ from app.schemas.autodeclaracao import AutodeclaracaoResponse
 class ComprovanteVinculoCreate(BaseModel):
     usuario_id: UUID
     hackathon_id: UUID
-    arquivo_url: str = Field(examples=["https://res.cloudinary.com/.../comprovante.pdf"])
+    arquivo_url: str = Field(
+        max_length=2048, examples=["https://res.cloudinary.com/.../comprovante.pdf"]
+    )
 
 
 # Conferência pelo Comitê Científico (RF21)
 class ComprovanteVinculoUpdate(BaseModel):
     status: StatusComprovante = Field(examples=["RECUSADO"])
-    motivo_recusa: str | None = Field(default=None, examples=["Documento ilegível"])
+    motivo_recusa: str | None = Field(
+        default=None, max_length=1000, examples=["Documento ilegível"]
+    )
     validado_por: UUID
 
     @model_validator(mode="after")

@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 from app.const.enums import PapelUsuario
 from app.schemas.auth import DESCRICAO_DA_SENHA, SenhaNova, Texto
 from app.security.senha import SENHA_MAX_CARACTERES
+from app.validations.texto import Nome
 
 TAMANHO_DO_TOKEN = dict(min_length=43, max_length=128)
 
@@ -31,7 +32,7 @@ class PerfilUpdate(_SemNulos):
     """Dados que a própria pessoa pode alterar. Perfil, situação, e-mail e capacidade de mentoria
     ficam de fora de propósito (veja as rotas próprias de e-mail e a gestão administrativa)."""
 
-    nome: Texto | None = None
+    nome: Nome | None = None
     instituicao: Texto | None = None
     curso: Texto | None = None
     periodo: int | None = Field(default=None, gt=0)
@@ -93,7 +94,7 @@ class UsuarioAdminUpdate(_SemNulos):
     """Edição de um usuário por quem o gerencia (RN24). O e-mail não entra: quem troca é o
     próprio dono, com confirmação. A capacidade de mentoria fica em /admin/mentores."""
 
-    nome: Texto | None = None
+    nome: Nome | None = None
     papel: PapelUsuario | None = None
     instituicao: Texto | None = None
     curso: Texto | None = None

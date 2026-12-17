@@ -14,10 +14,10 @@ class SubmissaoCreate(BaseModel):
 
     tema_id: UUID | None = None
     titulo: str | None = Field(default=None, max_length=255, examples=["App de coleta seletiva"])
-    descricao: str | None = None
+    descricao: str | None = Field(default=None, max_length=10000)
     ods: list[Ods] | None = Field(default=None, examples=[[11, 12]])
-    bases_dados: str | None = Field(default=None, examples=["IBGE - Censo 2022"])
-    documento_url: str | None = None
+    bases_dados: str | None = Field(default=None, max_length=2000, examples=["IBGE - Censo 2022"])
+    documento_url: str | None = Field(default=None, max_length=2048)
 
 
 class SubmissaoUpdate(BaseModel):
@@ -25,10 +25,12 @@ class SubmissaoUpdate(BaseModel):
 
     tema_id: UUID | None = None
     titulo: str | None = Field(default=None, max_length=255, examples=["App de coleta seletiva"])
-    descricao: str | None = Field(default=None, examples=["Aplicativo que conecta catadores"])
+    descricao: str | None = Field(
+        default=None, max_length=10000, examples=["Aplicativo que conecta catadores"]
+    )
     ods: list[Ods] | None = Field(default=None, examples=[[11, 12]])
-    bases_dados: str | None = Field(default=None, examples=["IBGE - Censo 2022"])
-    documento_url: str | None = None
+    bases_dados: str | None = Field(default=None, max_length=2000, examples=["IBGE - Censo 2022"])
+    documento_url: str | None = Field(default=None, max_length=2048)
 
 
 class SubmissaoResponse(SubmissaoCreate):
@@ -51,10 +53,10 @@ class SubmissaoReenvio(BaseModel):
 
     tema_id: UUID
     titulo: str = Field(max_length=255, examples=["App de coleta seletiva"])
-    descricao: str = Field(examples=["Aplicativo que conecta catadores"])
+    descricao: str = Field(max_length=10000, examples=["Aplicativo que conecta catadores"])
     ods: list[Ods] = Field(min_length=1, examples=[[11, 12]])
-    bases_dados: str = Field(examples=["IBGE - Censo 2022"])
-    documento_url: str | None = None
+    bases_dados: str = Field(max_length=2000, examples=["IBGE - Censo 2022"])
+    documento_url: str | None = Field(default=None, max_length=2048)
 
 
 class SubmissaoEnviadaResponse(SubmissaoResponse):

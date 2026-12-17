@@ -4,10 +4,11 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.const.enums import StatusHackathon
+from app.validations.texto import Nome
 
 
 class HackathonCreate(BaseModel):
-    nome: str | None = Field(default=None, max_length=255, examples=["Hackathon UFPA 2026"])
+    nome: Nome | None = Field(default=None, examples=["Hackathon UFPA 2026"])
     tema: str | None = Field(default=None, max_length=255, examples=["Cidades inteligentes"])
     descricao: str | None = Field(
         default=None, max_length=20000, description="Texto de apresentação da página pública"
@@ -51,7 +52,7 @@ class HackathonUpdate(BaseModel):
     """Altera apenas os campos enviados. As datas e o tamanho da equipe são validados junto
     com os valores já gravados."""
 
-    nome: str | None = Field(default=None, max_length=255)
+    nome: Nome | None = None
     tema: str | None = Field(default=None, max_length=255)
     descricao: str | None = Field(default=None, max_length=20000)
     local: str | None = Field(default=None, max_length=255)

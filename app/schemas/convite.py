@@ -4,13 +4,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.const.enums import StatusConvite, TipoIntegrante
+from app.validations.texto import Nome
 
 
 # O líder informa só nome e e-mail; o resto a pessoa completa ao confirmar (RF18, RV20)
 class ConviteCreate(BaseModel):
     equipe_id: UUID
     convidado_por: UUID
-    nome: str = Field(max_length=255, examples=["Maria Souza"])
+    nome: Nome = Field(examples=["Maria Souza"])
     email: EmailStr = Field(examples=["maria@example.com"])
 
 
@@ -39,7 +40,7 @@ class ConviteResponse(ConviteCreate):
 class ConviteEnvio(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    nome: str = Field(min_length=1, max_length=255, examples=["Maria Souza"])
+    nome: Nome = Field(examples=["Maria Souza"])
     email: EmailStr = Field(examples=["maria@example.com"])
     tipo_integrante: TipoIntegrante | None = Field(
         default=None,
@@ -55,7 +56,7 @@ class ConviteEnvio(BaseModel):
 class ConviteCorrecao(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
-    nome: str | None = Field(default=None, min_length=1, max_length=255, examples=["Maria Souza"])
+    nome: Nome | None = Field(default=None, examples=["Maria Souza"])
     email: EmailStr | None = Field(default=None, examples=["maria@example.com"])
 
     @model_validator(mode="after")

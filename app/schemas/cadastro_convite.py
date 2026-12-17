@@ -5,6 +5,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl
 
 from app.const.enums import TipoIntegrante
 from app.schemas.auth import DESCRICAO_DA_SENHA, SenhaNova, Texto, validar_link_do_comprovante
+from app.validations.texto import Nome
 
 TokenDoConvite = Annotated[
     str,
@@ -41,7 +42,7 @@ class CadastroPorConviteRequest(BaseModel):
 
     token: TokenDoConvite
     senha: SenhaNova = Field(description=DESCRICAO_DA_SENHA, examples=["segredo123"])
-    nome: Texto | None = Field(
+    nome: Nome | None = Field(
         default=None, description="Omitido, vale o nome que o líder indicou no convite"
     )
     instituicao: Texto | None = Field(default=None, examples=["UFPA"])
